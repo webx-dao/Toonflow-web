@@ -1,0 +1,47 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>作品播放｜元镜 AI 创作实验室</title>
+  <link rel="stylesheet" href="styles.css?v=20260703-1208">
+  <link rel="stylesheet" href="pages.css?v=20260703-1208">
+  <link rel="stylesheet" href="open-design-skin.css?v=20260703-1208">
+</head>
+<body class="inner-page work-player-shell">
+  <div class="noise"></div>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="元镜视界首页"><span class="brand-mark"><i></i><i></i></span><span>元镜 <b>AI 创作实验室</b></span></a>
+    <nav class="main-nav" aria-label="主导航"><a href="index.html">首页</a><a href="online.html">创作引擎</a><a href="offline.html">校园实验室</a><a class="active" href="explore.html">创星工场</a><a href="pricing.html">会员中心</a></nav>
+    <div class="header-actions"><a class="text-button" href="/#/login" target="_top">登录</a><a class="primary-button compact" href="/#/login" target="_top">注册 <span>↗</span></a></div>
+    <button class="menu-button" aria-label="打开菜单">☰</button>
+  </header>
+
+  <main class="work-player-page">
+    <section class="work-player-hero">
+      <div class="work-player-meta">
+        <a class="work-back-link" href="explore.html#campus-works">返回优秀高校作品</a>
+        <div class="eyebrow"><span></span> CAMPUS SHOWCASE</div>
+        <h1 id="work-title">优秀高校作品</h1>
+        <p id="work-desc">汇集高校原创影像短片，一站式展映校园优质 AIGC 创作。</p>
+        <div class="work-tags" id="work-tags"></div>
+      </div>
+      <figure class="work-player-frame">
+        <video id="work-video" controls playsinline preload="metadata"></video>
+      </figure>
+    </section>
+
+    <section class="work-related">
+      <div class="work-related-head">
+        <div class="eyebrow"><span></span> MORE WORKS</div>
+        <h2>更多高校作品</h2>
+      </div>
+      <div class="work-related-grid" id="work-related-grid"></div>
+    </section>
+  </main>
+
+  <footer class="page-footer">元镜 AI 创作实验室<span>优秀高校作品播放页</span></footer>
+  <script src="site.js?v=20260703-1208"></script>
+  <script src="work-player.js?v=20260703-1208"></script>
+</body>
+</html>
