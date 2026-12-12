@@ -17,7 +17,7 @@ export interface SocketEventMap {
   thinkMessage: { type: "start" | "content" | "end"; messageId: string; delta: string | null; role: "assistant"; name: string };
 }
 
-export function useSocket<T extends SocketEventMap = SocketEventMap>(url = "https://metamirror.me/api", authOptions?: Record<string, any>) {
+export function useSocket<T extends SocketEventMap = SocketEventMap>(url = "https://toonapi.cdcdx.com/api", authOptions?: Record<string, any>) {
   let socket: Socket | null = null;
   const connected = ref(false);
 

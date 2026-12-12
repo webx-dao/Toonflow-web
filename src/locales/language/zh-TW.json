@@ -421,6 +421,7 @@
   "workbench": {
     "selectProject": "請選擇專案",
     "menu": {
+      "backHome": "返回首頁",
       "myProject": "我的專案",
       "taskCenter": "任務中心",
       "novel": "小說原文",

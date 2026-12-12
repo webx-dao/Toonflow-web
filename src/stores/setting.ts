@@ -6,7 +6,7 @@ export default defineStore(
     const canvasWheelEvent = ref("zoom");
     const activeMenu = ref("ui");
 
-    const baseUrl = ref<string>("https://metamirror.me/api");
+    const baseUrl = ref<string>("https://toonapi.cdcdx.com/api");
 
     const needUpdate = ref(false);
 

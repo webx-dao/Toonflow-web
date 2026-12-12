@@ -1,9 +1,11 @@
 <template>
   <div class="main" :style="{ height: isElectron ? 'calc(100vh - 32px)' : '100vh' }">
     <div class="menu fc jb">
-      <div class="logoBox c">
-        <div class="logo"></div>
-      </div>
+      <t-tooltip :content="$t('workbench.menu.backHome')" placement="right" destroyOnClose :showArrow="false">
+        <div class="logoBox c" role="button" @click="goHome">
+          <div class="logo"></div>
+        </div>
+      </t-tooltip>
       <div class="itemBox fc ac">
         <t-tooltip :content="menu.labelKey ? $t(menu.labelKey) : ''" placement="right" destroyOnClose :showArrow="false"
           v-for="(menu, index) in menuList" :key="index">
@@ -71,12 +73,13 @@
 
 <script setup lang="ts">
 import axios from "@/utils/axios";
-import setting from "@/components/setting/index.vue";
-import hello from "@/components/hello.vue";
 import projectStore from "@/stores/project";
-const { project } = storeToRefs(projectStore());
 import settingStore from "@/stores/setting";
 import { DialogPlugin, NotifyPlugin } from "tdesign-vue-next";
+
+const setting = defineAsyncComponent(() => import("@/components/setting/index.vue"));
+const hello = defineAsyncComponent(() => import("@/components/hello.vue"));
+const { project } = storeToRefs(projectStore());
 const { showSetting, isElectron, needUpdate } = storeToRefs(settingStore());
 
 /** 仅 admin 可见底部反馈/设置/GitHub */
@@ -126,6 +129,10 @@ watch(
     activeMenu.value = newPath;
   },
 );
+
+function goHome() {
+  router.push({ name: "portal" });
+}
 
 function handleClick(menu: any) {
   if (menu.needProject && !project.value) return;
@@ -256,6 +263,7 @@ onUnmounted(() => {
     .logoBox {
       width: 100%;
       height: fit-content;
+      cursor: pointer;
 
       .logo {
         width: 60%;

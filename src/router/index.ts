@@ -1,12 +1,72 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 const router = createRouter({
   history: createWebHashHistory(),
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.query.section) return false;
+    return { top: 0 };
+  },
   routes: [
     {
       path: "/portal",
-      name: "portal",
-      component: () => import("@/pages/portal/index.vue"),
+      component: () => import("@/pages/portal/layout.vue"),
       meta: { public: true },
+      children: [
+        {
+          path: "",
+          name: "portal",
+          component: () => import("@/pages/portal/index.vue"),
+          meta: { public: true, chrome: false, bodyClass: "reference-home", active: "home", title: "元镜 AI 创作实验室" },
+        },
+        {
+          path: "engine",
+          name: "portal-engine",
+          component: () => import("@/pages/portal/engine.vue"),
+          meta: { public: true, bodyClass: "inner-page engine-shell engine-pager-shell", active: "engine", title: "创作引擎｜元镜视界 AI 创作影擎" },
+        },
+        {
+          path: "campus",
+          name: "portal-campus",
+          component: () => import("@/pages/portal/campus.vue"),
+          meta: { public: true, bodyClass: "inner-page", active: "campus", title: "校园实验室｜元镜 AI 创作实验室" },
+        },
+        {
+          path: "explore",
+          name: "portal-explore",
+          component: () => import("@/pages/portal/explore.vue"),
+          meta: { public: true, bodyClass: "inner-page ip-support-page ip-lite-page", active: "explore", title: "创星工场｜元镜 AI 创作实验室" },
+        },
+        {
+          path: "pricing",
+          name: "portal-pricing",
+          component: () => import("@/pages/portal/pricing.vue"),
+          meta: { public: true, bodyClass: "inner-page", active: "pricing", title: "会员中心｜元镜 AI 创作实验室" },
+        },
+        {
+          path: "works",
+          name: "portal-works",
+          component: () => import("@/pages/portal/works.vue"),
+          meta: { public: true, bodyClass: "inner-page", active: "explore", title: "学生作品展示｜元镜 AI 创作实验室" },
+        },
+        {
+          path: "play/:id",
+          name: "portal-work",
+          component: () => import("@/pages/portal/workPlayer.vue"),
+          meta: { public: true, bodyClass: "inner-page work-player-shell", active: "explore", title: "作品播放｜元镜 AI 创作实验室" },
+        },
+        {
+          path: "about",
+          name: "portal-about",
+          component: () => import("@/pages/portal/about.vue"),
+          meta: { public: true, bodyClass: "inner-page", active: "home", title: "实验室简介｜元镜 AI 创作实验室" },
+        },
+        {
+          path: "contact",
+          name: "portal-contact",
+          component: () => import("@/pages/portal/contact.vue"),
+          meta: { public: true, bodyClass: "inner-page", active: "campus", title: "共建合作｜元镜 AI 创作实验室" },
+        },
+      ],
     },
     {
       path: "/login",

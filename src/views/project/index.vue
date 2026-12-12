@@ -51,11 +51,12 @@
 </template>
 
 <script setup lang="ts">
-import projectDialog from "./components/projectDialog.vue";
 import dayjs from "dayjs";
 import axios from "@/utils/axios";
 import projectStore from "@/stores/project";
 import imageListCacheStore from "@/stores/imageListCache";
+
+const projectDialog = defineAsyncComponent(() => import("./components/projectDialog.vue"));
 
 const { clearProjectCache } = imageListCacheStore();
 const { allProject, project } = storeToRefs(projectStore());

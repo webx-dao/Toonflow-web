@@ -417,6 +417,7 @@
   "workbench": {
     "selectProject": "Пожалуйста, выберите проект",
     "menu": {
+      "backHome": "На главную",
       "myProject": "Мои проекты",
       "taskCenter": "Центр задач",
       "novel": "Текст романа",

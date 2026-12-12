@@ -216,7 +216,7 @@ server {
 
     # API Proxy (optional)
     location /api/ {
-        proxy_pass https://metamirror.me/api/;
+        proxy_pass https://toonapi.cdcdx.com/api/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
     }

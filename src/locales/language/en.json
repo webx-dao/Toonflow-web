@@ -541,6 +541,7 @@
   "workbench": {
     "selectProject": "Please select a project",
     "menu": {
+      "backHome": "Back to home",
       "myProject": "My Projects",
       "taskCenter": "Task Center",
       "novel": "Novel Text",

@@ -417,6 +417,7 @@
   "workbench": {
     "selectProject": "プロジェクトを選択してください",
     "menu": {
+      "backHome": "ホームに戻る",
       "myProject": "マイプロジェクト",
       "taskCenter": "タスクセンター",
       "novel": "小説の原文",

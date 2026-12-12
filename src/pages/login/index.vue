@@ -6,7 +6,7 @@
         :width="400">
         <t-form label-width="80px" labelAlign="top">
           <t-form-item :label="$t('login.requestAddress')">
-            <t-input v-model="tempBaseUrl" placeholder="https://metamirror.me/api" />
+            <t-input v-model="tempBaseUrl" placeholder="https://toonapi.cdcdx.com/api" />
           </t-form-item>
         </t-form>
       </t-dialog>
@@ -49,11 +49,13 @@
 <script setup>
 import { useI18n } from "vue-i18n";
 import Router from "@/router/index.ts";
-import logo from "@/assets/logo.png";
 import axios from "@/utils/axios";
 import settingStore from "@/stores/setting";
 import { storeToRefs } from "pinia";
 import { languageList, setAppLocale } from "@/locales";
+
+void import("@/pages/workbench/index.vue");
+void import("@/views/project/index.vue");
 
 const { locale } = useI18n();
 const langOptions = languageList.map((item) => ({
@@ -103,7 +105,6 @@ const handleLogin = () => {
       localStorage.setItem("token", data.token);
       localStorage.setItem("userId", data.id);
       localStorage.setItem("username", data.name || "");
-      state.value.loginLoading = false;
       window.$message.success($t("login.loginSuccess"));
       return Router.replace("/project");
     })

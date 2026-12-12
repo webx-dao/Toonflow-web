@@ -75,7 +75,7 @@
                         :class="{ active: formState.artStyle === item.stylePath }"
                         @click="formState.artStyle = item.stylePath">
                         <div class="imageWrapper">
-                          <img :src="item.images && item.images[0]" :alt="item.name" class="artImage" loading="lazy" />
+                          <img v-if="isCoverReady(item.images && item.images[0])" :src="item.images && item.images[0]" :alt="item.name" class="artImage" decoding="async" />
                           <div class="text">{{ item.name }}</div>
                         </div>
                         <t-button class="editBtn" shape="square" @click.stop="openVisualManualDialog(item)">
@@ -112,7 +112,7 @@
                         :class="{ active: formState.directorManual === item.directorManual }"
                         @click="formState.directorManual = item.directorManual">
                         <div class="imageWrapper">
-                          <img :src="item.images && item.images[0]" :alt="item.name" class="artImage" loading="lazy" />
+                          <img v-if="isCoverReady(item.images && item.images[0])" :src="item.images && item.images[0]" :alt="item.name" class="artImage" decoding="async" />
                           <div class="text">{{ item.name }}</div>
                         </div>
                         <t-button class="editBtn" shape="square" @click.stop="openDirectorManualDialog(item)">
@@ -283,6 +283,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
 import axios from "@/utils/axios";
+import { isCoverReady, resolveServerFileUrl, scheduleCovers } from "@/utils/fileUrl";
 import { MdEditor } from "md-editor-v3";
 import settingStore from "@/stores/setting";
 const { themeSetting } = storeToRefs(settingStore());
@@ -541,14 +542,23 @@ function fetchVisualManuals() {
           id: item.id,
           name: item.name,
           stylePath: item.stylePath,
-          images: item.images ?? (Array.isArray(item.image) ? item.image : item.image ? [item.image] : []),
+          images: coverList(item),
           data: item.data,
         }),
+      );
+      scheduleCovers(
+        visualManualOptions.value.map((item) => item.images?.[0]),
+        0,
       );
     })
     .finally(() => {
       visualManualLoading.value = false;
     });
+}
+
+function coverList(item: { image?: string | string[]; images?: string[] }) {
+  const raw = item.images ?? (Array.isArray(item.image) ? item.image : item.image ? [item.image] : []);
+  return raw.map((src) => resolveServerFileUrl(src)).filter(Boolean);
 }
 
 function openVisualManualDialog(item?: VisualManualItem) {
@@ -730,9 +740,13 @@ function queryDirectorManual() {
           id: item.id,
           name: item.name,
           directorManual: item.directorManual,
-          images: item.images ?? (Array.isArray(item.image) ? item.image : item.image ? [item.image] : []),
+          images: coverList(item),
           data: item.data,
         }),
+      );
+      scheduleCovers(
+        directorManualOptions.value.map((item) => item.images?.[0]),
+        1,
       );
     })
     .finally(() => {
@@ -948,10 +962,12 @@ function handleDirectorManualCoverFileChange(e: Event) {
       position: relative;
       overflow: hidden;
       border-radius: 4px;
+      aspect-ratio: 1;
+      background: #ececec;
 
       .artImage {
         width: 100%;
-        aspect-ratio: 1;
+        height: 100%;
         object-fit: cover;
         display: block;
       }

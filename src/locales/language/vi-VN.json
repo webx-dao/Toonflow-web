@@ -408,6 +408,7 @@
   "workbench": {
     "selectProject": "Vui lòng chọn dự án",
     "menu": {
+      "backHome": "Về trang chủ",
       "myProject": "Dự án của tôi",
       "taskCenter": "Trung tâm tác vụ",
       "novel": "Bản gốc tiểu thuyết",

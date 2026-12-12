@@ -55,7 +55,7 @@ function handleSubmit() {
 }
 
 function handleReset() {
-  formData.value.baseUrl = "https://metamirror.me/api";
+  formData.value.baseUrl = "https://toonapi.cdcdx.com/api";
   baseUrl.value = formData.value.baseUrl;
   window.$message.success($t("settings.request.msg.reset"));
 }

@@ -5,6 +5,35 @@
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>元镜视界</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #f6f6f2;
+      }
+    </style>
+    <script>
+      (function () {
+        var path = (location.hash || "#/").replace(/^#/, "").split("?")[0] || "/";
+        var token = "";
+        try {
+          token = localStorage.getItem("token") || "";
+        } catch (e) {}
+        var isPortal = path.indexOf("/portal") === 0 || ((path === "/" || path === "") && !token);
+        if (!isPortal) return;
+        var files = ["styles.css", "pages.css", "open-design-skin.css"];
+        if (path.indexOf("/portal/engine") === 0) files.push("emotion-engine.css");
+        for (var i = 0; i < files.length; i++) {
+          document.write(
+            '<link id="portal-css-' +
+              files[i] +
+              '" rel="stylesheet" href="./portal/' +
+              files[i] +
+              '">'
+          );
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

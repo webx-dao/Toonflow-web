@@ -1,16 +1,8 @@
 <template>
   <titleBar v-if="isElectron" />
   <t-config-provider :global-config="globalConfig">
-    <!-- 仅在访问门户后挂载 iframe；登录态刷新不再拉 59MB 门户资源 -->
-    <iframe
-      v-if="portalMounted"
-      v-show="isPortalRoute"
-      class="portalFrame"
-      src="./portal/online.html"
-      title="元镜实验室"
-    />
-    <router-view v-slot="{ Component, route }" v-show="!isPortalRoute">
-      <component :is="Component" :key="route.matched[0]?.path || route.path" />
+    <router-view v-slot="{ Component, route: viewRoute }">
+      <component :is="Component" :key="viewRoute.matched[0]?.path || viewRoute.path" />
     </router-view>
   </t-config-provider>
 </template>
@@ -24,17 +16,6 @@ import { cachedLocale } from "@/locales";
 import { initTheme } from "@/utils/theme";
 import { type GlobalConfigProvider } from "tdesign-vue-next";
 const { baseUrl, isElectron } = storeToRefs(settingStore());
-
-const route = useRoute();
-const isPortalRoute = computed(() => route.name === "portal");
-const portalMounted = ref(false);
-watch(
-  isPortalRoute,
-  (active) => {
-    if (active) portalMounted.value = true;
-  },
-  { immediate: true },
-);
 
 watch(
   () => isElectron.value,
@@ -124,7 +105,7 @@ function setupMdEditorLazy() {
       });
     });
   };
-  // 门户首屏优先；空闲再拉编辑器，避免和 iframe 抢带宽
+  // 空闲再拉编辑器，避免和门户首屏抢带宽
   if (typeof requestIdleCallback === "function") {
     requestIdleCallback(run, { timeout: 4000 });
   } else {
@@ -149,12 +130,3 @@ onBeforeMount(() => {
 });
 </script>
 
-<style lang="scss">
-.portalFrame {
-  display: block;
-  width: 100vw;
-  height: 100vh;
-  border: 0;
-  background: #fff;
-}
-</style>

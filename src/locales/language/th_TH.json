@@ -418,6 +418,7 @@
   "workbench": {
     "selectProject": "โปรดเลือกโปรเจกต์",
     "menu": {
+      "backHome": "กลับหน้าแรก",
       "myProject": "โปรเจกต์ของฉัน",
       "taskCenter": "ศูนย์งาน",
       "novel": "ต้นฉบับนิยาย",

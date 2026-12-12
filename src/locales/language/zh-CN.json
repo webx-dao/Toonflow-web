@@ -636,6 +636,7 @@
   "workbench": {
     "selectProject": "请选择项目",
     "menu": {
+      "backHome": "返回首页",
       "myProject": "我的项目",
       "taskCenter": "任务中心",
       "novel": "小说原文",
