@@ -3,11 +3,23 @@ const studio = ["/home", "/workspace", "/canvas", "/hello", "/multiTenant", "/si
   (prefix) => routePath === prefix || routePath.startsWith(`${prefix}/`),
 );
 
+function dismissBoot() {
+  document.getElementById("boot")?.remove();
+}
+
 if (!studio) {
-  const { createApp } = await import("vue");
-  const { default: router } = await import("@/pages/portal/router");
-  const { default: PortalRoot } = await import("@/pages/portal/root.vue");
-  createApp(PortalRoot).use(router).mount("#app");
+  const [{ createApp }, { default: router }, { default: PortalRoot }] = await Promise.all([
+    import("vue"),
+    import("@/pages/portal/router"),
+    import("@/pages/portal/root.vue"),
+    import("@/pages/portal/layout.vue"),
+    import("@/pages/portal/index.vue"),
+  ]);
+  const app = createApp(PortalRoot);
+  app.use(router);
+  await router.isReady();
+  app.mount("#app");
+  dismissBoot();
 } else {
   await import("./studioMain");
 }

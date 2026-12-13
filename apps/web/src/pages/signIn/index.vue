@@ -33,14 +33,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { IconRefresh } from "@tabler/icons-vue";
 import type { Captcha, Login } from "@toonflow/server/channel";
 import http from "@/lib/http";
 import { saveSettings, toonflowAccountToken } from "@/stores/settings";
-import forgotPasswordDialog from "@/components/settings/panels/account/forgotPasswordDialog.vue";
+const forgotPasswordDialog = defineAsyncComponent(() => import("@/components/settings/panels/account/forgotPasswordDialog.vue"));
 
 const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 const router = useRouter();

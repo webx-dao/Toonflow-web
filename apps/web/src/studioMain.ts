@@ -35,12 +35,28 @@ async function notifyDesktopReady(failed = false) {
 }
 
 // ACT: 已安装客户端的自动更新不经过 NSIS；启动时阻止缺少所需 API 的旧 WebView2 进入业务页面。
+function dismissBoot() {
+  document.getElementById("boot")?.remove();
+}
+
 async function initialize() {
   if (requiresWebView2Update) throw new Error("当前 Microsoft Edge WebView2 Runtime 版本过旧。请以管理员身份运行微软最新版安装器；若仍提示已安装，请修复 WebView2 或联系管理员检查更新服务。更新完成后，请完全退出元镜视界再重新打开。");
   if (requiresMobileWebViewUpdate) throw new Error("当前移动端浏览器内核缺少元镜视界所需能力。请更新元镜视界和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开元镜视界。");
+  const routePath = (location.hash || "#/").replace(/^#/, "").split("?")[0] || "/";
+  const openingHome = routePath === "/home" || routePath.startsWith("/home/");
+  void Promise.all([
+    import("@/App.vue"),
+    import("@/router"),
+    import("@/stores/settings"),
+    import("@/lib/i18n"),
+    routePath === "/signIn" || routePath.startsWith("/signIn/") ? import("@/pages/signIn/index.vue") : Promise.resolve(),
+    openingHome ? import("@/pages/home/index.vue") : Promise.resolve(),
+    openingHome ? import("@/pages/home/pages/home/index.vue") : Promise.resolve(),
+  ]);
   const { session, app: tenantApp } = await initializeMultiTenant();
   app = tenantApp ?? await createCreationApp(session);
   app.mount("#app");
+  dismissBoot();
   isMounted = true;
   if (!actualPlatform.isDesktop || session.publicWeb) return;
   await nextTick();
@@ -52,6 +68,7 @@ async function initialize() {
 }
 
 void initialize().catch(async (error) => {
+  dismissBoot();
   console.error("页面初始化失败：", error);
   if (isMounted) app?.unmount();
   const disconnecting = ref(false);

@@ -64,18 +64,18 @@ import { getReadableFileMimeType, readableFileAccept } from "@toonflow/server/do
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import type { ExplorePage, ExploreProject } from "@toonflow/server/channel";
 import { IconArrowUp, IconFolder, IconPaperclip } from "@tabler/icons-vue";
-import modelPopover from "@/components/modelPopover.vue";
-import attachmentList from "@/components/agent/attachmentList.vue";
+const modelPopover = defineAsyncComponent(() => import("@/components/modelPopover.vue"));
+const attachmentList = defineAsyncComponent(() => import("@/components/agent/attachmentList.vue"));
 import { createPastedTextFile, readTextAttachment } from "@/components/agent/textAttachments";
 import type { AgentAttachment } from "@/components/agent/types";
 import logoUrl from "@toonflow/assets/brandLogo.png";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { getClipboardFiles } from "@/lib/clipboard";
 import http from "@/lib/http";
-import workspacePicker from "@/pages/home/workspacePicker.vue";
-import projectCard from "../projects/projectCard.vue";
-import projectLaunchCard from "../projects/projectLaunchCard.vue";
-import exploreCard from "../explore/exploreCard.vue";
+const workspacePicker = defineAsyncComponent(() => import("@/pages/home/workspacePicker.vue"));
+const projectCard = defineAsyncComponent(() => import("../projects/projectCard.vue"));
+const projectLaunchCard = defineAsyncComponent(() => import("../projects/projectLaunchCard.vue"));
+const exploreCard = defineAsyncComponent(() => import("../explore/exploreCard.vue"));
 
 const exploreDetail = defineAsyncComponent(() => import("../explore/exploreDetail.vue"));
 
@@ -91,7 +91,7 @@ const pageLifetime = new AbortController();
 const recentProjects = computed(() => [...workspaceStore.projectList].sort((left, right) => right.lastOpenedAt - left.lastOpenedAt).slice(0, 3));
 const exploreProjects = shallowRef<ExploreProject[]>([]);
 const selectedProjectId = ref("");
-const promptWorkspacePicker = ref<InstanceType<typeof workspacePicker>>();
+const promptWorkspacePicker = ref<{ chooseDirectory: () => void }>();
 const workspaceDirectory = ref(workspaceStore.project?.directory ?? "");
 const selectedModel = ref("");
 const reasoningEffort = ref("");
