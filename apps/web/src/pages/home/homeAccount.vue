@@ -1,6 +1,6 @@
 <template>
   <div class="homeAccount" :class="{ collapsed }">
-    <el-dropdown v-if="loggedIn" class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="logout">
+    <el-dropdown v-if="loggedIn" class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand">
       <button class="accountTrigger" type="button" :aria-label="accountName" :title="accountName" aria-haspopup="menu">
         <span class="accountInfo">
           <span class="accountName">{{ accountName }}</span>
@@ -9,6 +9,7 @@
       </button>
       <template #dropdown>
         <el-dropdown-menu>
+          <el-dropdown-item class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
           <el-dropdown-item class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
@@ -25,7 +26,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { IconDownload, IconLogout } from "@tabler/icons-vue";
+import { IconDownload, IconLogout, IconSettings } from "@tabler/icons-vue";
 import { translate } from "@toonflow/i18n/vue";
 import type { Login } from "@toonflow/server/channel";
 import http from "@/lib/http";
@@ -34,7 +35,7 @@ import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { desktopUpdateAction, desktopUpdateSnapshot, hasDesktopUpdate } from "@/stores/desktopUpdate";
 
 defineProps<{ collapsed: boolean }>();
-const emit = defineEmits<{ openUpdate: [] }>();
+const emit = defineEmits<{ openSettings: []; openUpdate: [] }>();
 const loggedIn = computed(() => publicWeb.value ? !!currentUser.value : !!toonflowAccountToken.value);
 const accountName = computed(() => (publicWeb.value ? currentUser.value?.userName : (settings.value.toonflowAccount as Partial<Login> | null)?.info?.userName) || translate("未登录"));
 const updateDownloading = computed(() => desktopUpdateAction.value === "download"
@@ -48,6 +49,11 @@ const loggingOut = ref(false);
 function openPortal() {
   window.location.hash = "#/portal";
   window.location.reload();
+}
+
+function handleCommand(command: string) {
+  if (command === "settings") emit("openSettings");
+  if (command === "logout") void logout();
 }
 
 async function logout() {

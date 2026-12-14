@@ -26,7 +26,7 @@
         </button>
       </nav>
       <div class="sidebarFooter">
-        <homeAccount :collapsed="sidebarCollapsed" @openUpdate="openSettingsPanel('about')" />
+        <homeAccount :collapsed="sidebarCollapsed" @openSettings="openSettingsPanel()" @openUpdate="openSettingsPanel('about')" />
       </div>
     </aside>
     <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll">
