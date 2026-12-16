@@ -48,23 +48,28 @@ const loggingOut = ref(false);
 const setupEntryKey = "toonflowSetupEntry";
 const setupEntry = ref(false);
 
+const setupEntryToken = "asdf";
+
 function setupRequested() {
   const hashQuery = new URLSearchParams(location.hash.split("?")[1] ?? "");
   const searchQuery = new URLSearchParams(location.search);
-  return hashQuery.get("setup") === "1" || searchQuery.get("setup") === "1";
+  return hashQuery.get("setup") === setupEntryToken || searchQuery.get("setup") === setupEntryToken;
 }
 
-function syncSetupEntry() {
-  if (setupRequested()) sessionStorage.setItem(setupEntryKey, "1");
-  setupEntry.value = sessionStorage.getItem(setupEntryKey) === "1";
+function syncSetupEntry(event?: Event) {
+  if (setupRequested()) sessionStorage.setItem(setupEntryKey, setupEntryToken);
+  else if (!event || event.type === "pageshow") sessionStorage.removeItem(setupEntryKey);
+  setupEntry.value = sessionStorage.getItem(setupEntryKey) === setupEntryToken;
 }
 
 syncSetupEntry();
 onMounted(() => {
   window.addEventListener("hashchange", syncSetupEntry);
+  window.addEventListener("pageshow", syncSetupEntry);
 });
 onUnmounted(() => {
   window.removeEventListener("hashchange", syncSetupEntry);
+  window.removeEventListener("pageshow", syncSetupEntry);
 });
 
 function openPortal() {
