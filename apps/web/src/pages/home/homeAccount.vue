@@ -9,7 +9,7 @@
       </button>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
+          <el-dropdown-item v-if="setupEntry" class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
           <el-dropdown-item class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { IconDownload, IconLogout, IconSettings } from "@tabler/icons-vue";
 import { translate } from "@toonflow/i18n/vue";
@@ -45,6 +45,27 @@ const updatePercentage = computed(() => {
   return progress?.total ? Math.min(100, Math.floor(progress.received / progress.total * 100)) : undefined;
 });
 const loggingOut = ref(false);
+const setupEntryKey = "toonflowSetupEntry";
+const setupEntry = ref(false);
+
+function setupRequested() {
+  const hashQuery = new URLSearchParams(location.hash.split("?")[1] ?? "");
+  const searchQuery = new URLSearchParams(location.search);
+  return hashQuery.get("setup") === "1" || searchQuery.get("setup") === "1";
+}
+
+function syncSetupEntry() {
+  if (setupRequested()) sessionStorage.setItem(setupEntryKey, "1");
+  setupEntry.value = sessionStorage.getItem(setupEntryKey) === "1";
+}
+
+syncSetupEntry();
+onMounted(() => {
+  window.addEventListener("hashchange", syncSetupEntry);
+});
+onUnmounted(() => {
+  window.removeEventListener("hashchange", syncSetupEntry);
+});
 
 function openPortal() {
   window.location.hash = "#/portal";
@@ -67,6 +88,7 @@ async function logout() {
       const saved = await saveSettings(() => toonflowAccountToken.value === token ? { toonflowAccount: null } : undefined);
       if (!saved) return;
     }
+    sessionStorage.removeItem(setupEntryKey);
     openPortal();
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : translate("退出登录失败"));
