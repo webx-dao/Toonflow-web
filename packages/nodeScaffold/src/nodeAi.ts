@@ -303,12 +303,14 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
 
   async function getModels(signal?: AbortSignal, fresh = false) {
     loadedTypes.add("language");
-    return readNodeModels<NodeAiModel>("language", requestSignal(signal), fresh);
+    const models = await readNodeModels<NodeAiModel>("language", requestSignal(signal), fresh);
+    return models.filter(model => model.providerId.toLowerCase() !== "toonflow");
   }
 
   async function getMediaModels(signal?: AbortSignal, fresh = false) {
     loadedTypes.add("media");
-    return readNodeModels<NodeMediaModel>("media", requestSignal(signal), fresh);
+    const models = await readNodeModels<NodeMediaModel>("media", requestSignal(signal), fresh);
+    return models.filter(model => model.providerId.toLowerCase() !== "toonflow");
   }
 
   async function getMediaPrice(input: NodeMediaPriceRequest, signal?: AbortSignal, fresh = false): Promise<NodeMediaPrice | null> {

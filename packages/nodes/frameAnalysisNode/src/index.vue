@@ -236,7 +236,7 @@ async function loadModels() {
   try {
     const available = await ai.getModels();
     if (!disposed) {
-      models.value = available;
+      models.value = available.filter(item => item.providerId.toLowerCase() !== "toonflow");
       const first = modelGroups.value[0]?.models[0];
       if (!settings.aiModel && first) settings.aiModel = getNodeModelKey(first);
     }

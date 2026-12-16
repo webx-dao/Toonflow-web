@@ -224,7 +224,7 @@ async function loadModels() {
   if (modelsLoading.value) return;
   modelsLoading.value = true;
   try {
-    models.value = await ai.getModels();
+    models.value = (await ai.getModels()).filter(item => item.providerId.toLowerCase() !== "toonflow");
     if (!model.value) {
       const first = modelGroups.value[0]?.models[0];
       model.value = first ? getNodeModelKey(first) : "";

@@ -292,7 +292,7 @@ async function loadModel(asset: SceneAsset) {
 async function loadModels() {
   if (modelsLoading.value) return;
   modelsLoading.value = true;
-  try { const models = await ai.getModels(controller.signal); if (!disposed) aiModels.value = models; }
+  try { const models = await ai.getModels(controller.signal); if (!disposed) aiModels.value = models.filter(item => item.providerId.toLowerCase() !== "toonflow"); }
   catch (error) { reportError(error); }
   finally { if (!disposed) modelsLoading.value = false; }
 }

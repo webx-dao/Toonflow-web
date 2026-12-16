@@ -91,7 +91,7 @@ async function refreshModels() {
       ratioFromSource = !props.settings.ratio;
       inheritModelConfig = false;
     }
-    models.value = result.filter(item => item.type === "image");
+    models.value = result.filter(item => item.type === "image" && item.providerId.toLowerCase() !== "toonflow");
     if (!props.settings.model) {
       const choice = modelGroups.value[0]?.models[0];
       props.settings.model = choice ? getNodeModelKey(choice) : "";

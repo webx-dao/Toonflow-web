@@ -196,7 +196,9 @@ export async function refreshToonflowProvider() {
 
 type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow: number; reasoningLevels: ThinkingLevel[] };
 const availableModels = ref<ResolvedAiModel[]>([]);
-export const modelChoices = computed(() => availableModels.value.map(model => ({ ...model, value: getNodeModelKey(model) })));
+export const modelChoices = computed(() => availableModels.value
+  .filter(model => model.providerId.toLowerCase() !== "toonflow")
+  .map(model => ({ ...model, value: getNodeModelKey(model) })));
 
 function applyModelReasoning(models: ResolvedAiModel[]) {
   availableModels.value = models;
