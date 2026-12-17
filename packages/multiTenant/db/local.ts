@@ -20,6 +20,10 @@ const accounts = sqliteTable("localAccounts", {
   textUnknown: integer().notNull().default(0),
   videoUnknown: integer().notNull().default(0),
 });
+const registrationPolicy = sqliteTable("localRegistration", {
+  id: integer().primaryKey(),
+  enabled: integer({ mode: "boolean" }).notNull(),
+});
 const sessions = sqliteTable("localSessions", {
   tokenHash: text().primaryKey(),
   account: text().notNull(),
@@ -73,6 +77,9 @@ export function openLocalAccounts(directory: string, legacyStores: Record<string
   if (!db.all<{ name: string }>(sql`PRAGMA table_info(localAccounts)`).some(column => column.name === "disabled")) {
     db.run(sql`ALTER TABLE localAccounts ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0`);
   }
+  db.run(sql`CREATE TABLE IF NOT EXISTS localRegistration (
+    id INTEGER PRIMARY KEY CHECK (id = 1), enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
+  )`);
   db.run(sql`CREATE TABLE IF NOT EXISTS localSessions (
     tokenHash TEXT PRIMARY KEY, account TEXT NOT NULL, expires INTEGER NOT NULL
   )`);
@@ -103,6 +110,12 @@ export function openLocalAccounts(directory: string, legacyStores: Record<string
     }
   }, { behavior: "immediate" });
 
+  function registration(localClient: boolean) {
+    const first = !db.select({ id: accounts.id }).from(accounts).limit(1).get();
+    // 空库只允许本机初始化超管。已有账号但尚未保存策略时默认开放注册。
+    const enabled = first ? localClient : db.select().from(registrationPolicy).get()?.enabled ?? true;
+    return { first, enabled };
+  }
   function get(id: string) {
     return db.select(profile).from(accounts).where(eq(accounts.id, id)).get() ?? fail("账号不存在", 404);
   }
@@ -186,9 +199,16 @@ export function openLocalAccounts(directory: string, legacyStores: Record<string
     },
     list: () => db.select(profile).from(accounts).orderBy(accounts.userNameKey).all(),
     find: (key: string) => db.select({ id: accounts.id, passwordHash }).from(accounts).where(eq(userNameKey, key)).get(),
-    register(userName: string, email: string, hash: string) {
+    registration,
+    setRegistrationEnabled(enabled: boolean) {
+      db.insert(registrationPolicy).values({ id: 1, enabled })
+        .onConflictDoUpdate({ target: registrationPolicy.id, set: { enabled } }).run();
+    },
+    register(userName: string, email: string, hash: string, localClient: boolean) {
       return db.transaction(tx => {
-        const admin = !tx.select({ id: accounts.id }).from(accounts).limit(1).get();
+        // 密码哈希期间策略或首位账号可能变化，写入事务内以最新状态为准。
+        const { first: admin, enabled } = registration(localClient);
+        if (!enabled) fail("当前未开放注册", 403);
         const account = tx.insert(accounts).values({
           id: randomUUID(), userName, userNameKey: userName.toLowerCase(), email, passwordHash: hash, admin,
         }).onConflictDoNothing().returning(profile).get() ?? fail("用户名或邮箱已注册", 409);

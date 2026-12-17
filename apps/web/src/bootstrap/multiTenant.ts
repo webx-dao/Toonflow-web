@@ -1,4 +1,4 @@
-import { localAccount, showLocalSignIn, type LocalAccount } from "@/stores/localAccount";
+import { localAccount, registrationEnabled, showLocalSignIn, type LocalAccount } from "@/stores/localAccount";
 import { createApp, h, type App } from "vue";
 import { ElConfigProvider } from "element-plus";
 import { elementLocales } from "@toonflow/i18n/elementPlus";
@@ -19,14 +19,14 @@ export async function initializeMultiTenant(): Promise<{ session: UserSession; a
   let app: App<Element> | undefined;
 
   localAccount.value = session.localAccount ?? null;
+  if (session.localAccount !== undefined) registrationEnabled.value = session.registrationEnabled !== false;
   if (session.localAccount === null) {
     showLocalSignIn();
     // 登录页没有挂载创作路由。手动改地址或浏览器前进、后退时重新核对服务端会话。
     const recheck = () => window.location.reload();
     window.addEventListener("hashchange", recheck);
     const { default: localLogin } = await import("@/pages/localLogin.vue");
-    // 旧版本机服务未返回注册开关，前后端分步更新时保留原登录页入口。
-    app = createApp(localLogin, { registrationEnabled: session.registrationEnabled !== false });
+    app = createApp(localLogin);
     app.onUnmount(() => window.removeEventListener("hashchange", recheck));
   } else if (session.publicWeb && !session.user) {
     const [{ default: userWeb }, { default: authBackdrop }] = await Promise.all([

@@ -9,7 +9,8 @@ Windows 启动脚本、`deployLocal.ps1`、`bun run dev`、`bun run start:server
 本机账号模式允许通过 [toon.cdcdx.com](https://toon.cdcdx.com/#/home) 访问创作台。可信域名由 `apps/server/src/lib/localDeployment.ts` 的 `trustedProxyHosts` 精确匹配，开发服务器复用同一名单。其他子域名不会自动获得访问权限。
 
 - 本机使用 `http://127.0.0.1:3200` 或 `http://localhost:3200`。反向代理对外提供 HTTPS，页面和 `/api/` 统一转发到 Windows 部署的 `3200` 端口。同机代理连接 `http://127.0.0.1:3200`，异机代理连接 `http://<服务器内网地址>:3200`。保留原始 `Host`、`Origin`、`Referer` 和 Cookie，不缓存账号和项目接口。直接使用内网 IP 作为浏览器访问地址仍会被拒绝。对外部署使用生产构建，开发服务器仅用于开发。
-- 域名端使用已有账号和验证码登录，账号注册保留在本机。会话查询以 `registrationEnabled` 表示当前入口能否注册。域名端会话 Cookie 使用 `Secure` 和 `HttpOnly`，与本机地址的登录状态分开。代理不授予本机目录选择、插件安装等本机权限。
+- 首位超级管理员只能在服务器本机注册。此后，超级管理员在“设置 → 账号 → 用户管理”中切换“允许用户注册”，本机和白名单域名同步生效。新安装和已有账号首次升级均默认开启。关闭后不再接受新注册，已有账号仍可登录。开关保存在 `data/localAccounts.sqlite`，重启后保留。
+- 域名端会话 Cookie 使用 `Secure` 和 `HttpOnly`，与本机地址的登录状态分开。代理不授予本机目录选择、插件安装等本机权限。
 
 每个账号只能访问自己的项目、画布、对话和素材。超级管理员同样受此限制。模型配置仍然共享，超级管理员维护供应商和密钥，普通用户通过模型列表选用。普通用户从首页账号菜单打开“画布快捷键”，超级管理员从“设置 → 通用设置”打开。快捷键按账号保存。
 
@@ -23,9 +24,11 @@ Windows 启动脚本、`deployLocal.ps1`、`bun run dev`、`bun run start:server
 
 | 操作 | HTTP 接口 | 说明 |
 | --- | --- | --- |
-| 查询当前模式 | GET `/api/multiTenant/user/session` | 本机模式返回 `localAccount`，未登录为 `null` |
+| 查询当前模式 | GET `/api/multiTenant/user/session` | 本机模式返回 `localAccount`，未登录为 `null`。同时返回当前入口的 `registrationEnabled` |
+| 设置注册开关 | PUT `/api/localAccounts/registration` | 仅超级管理员可提交 `{ "enabled": true }` 或 `{ "enabled": false }` |
+| 同步注册状态 | GET `/api/localAccounts/registrationEvents` | 同源 EventSource 仅推送当前入口能否注册的布尔值。反向代理应关闭此路径的响应缓冲 |
 | 获取验证码 | GET `/api/localAccounts/captcha` | 返回 `captchaId`、图形 `image` 和有效时长 `validForMs`，五位随机数字，两分钟内有效，校验后失效 |
-| 注册 | POST `/api/localAccounts/register` | `userName`、`email`、`password`、`captchaId`、`captcha`，成功后登录 |
+| 注册 | POST `/api/localAccounts/register` | `userName`、`email`、`password`、`captchaId`、`captcha`，成功后登录。当前入口不允许注册时返回 HTTP 403 |
 | 登录 | POST `/api/localAccounts/login` | 与注册相同，省略邮箱。密码长度为 8 至 128 位 |
 | 退出 | POST `/api/localAccounts/logout` | 使本次会话失效 |
 | 本人修改密码 | POST `/api/localAccounts/changePassword` | 提交 `currentPassword`、`newPassword`。新密码长度为 8 至 128 位，须与旧密码不同 |

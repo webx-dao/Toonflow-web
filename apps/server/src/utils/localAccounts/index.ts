@@ -15,6 +15,7 @@ type Accounts = ReturnType<typeof openLocalAccounts>;
 type Account = ReturnType<Accounts["get"]>;
 const identity = new AsyncLocalStorage<Account>();
 const challenges = new Map<string, { answer: string; expires: number }>();
+const registrationListeners = new Set<(enabled: boolean) => void>();
 const sessionAge = 7 * 24 * 60 * 60 * 1000;
 const captchaAge = 120000;
 let database: Accounts | undefined;
@@ -85,6 +86,25 @@ export async function initialize() {
   if (projects.length) db.saveWorkspace(owner, { ...stores, "toonflow.projectList": { ...state, projectList: projects } }, revision);
 }
 
+export function registrationEnabled(req: Request) {
+  return accounts().registration(isLocalClient(req)).enabled;
+}
+
+export function onRegistrationChange(listener: (enabled: boolean) => void) {
+  registrationListeners.add(listener);
+  return () => registrationListeners.delete(listener);
+}
+
+function notifyRegistration(enabled: boolean) {
+  for (const listener of registrationListeners) listener(enabled);
+}
+
+export function setRegistrationEnabled(enabled: boolean) {
+  admin();
+  accounts().setRegistrationEnabled(enabled);
+  notifyRegistration(enabled);
+}
+
 export function captcha() {
   for (const [key, value] of challenges) if (value.expires <= Date.now()) challenges.delete(key);
   if (challenges.size >= 256) fail("验证码请求过多，请稍后再试", 429);
@@ -123,7 +143,9 @@ export function authenticate(req: Request, res: Response, register: boolean) {
     let account: Account;
     if (register) {
       const email = emailSchema.parse(req.body.email);
-      account = db.register(userName, email, await Bun.password.hash(password, { algorithm: "argon2id" }));
+      const hash = await Bun.password.hash(password, { algorithm: "argon2id" });
+      account = db.register(userName, email, hash, isLocalClient(req));
+      if (account.admin) notifyRegistration(db.registration(false).enabled);
     } else {
       const row = db.find(userName.toLowerCase());
       if (!row || !await Bun.password.verify(password, row.passwordHash)) fail("用户名或密码错误", 401);
@@ -190,7 +212,6 @@ export function access(req: Request, res: Response, next: NextFunction) {
     if (!origin) fail("该域名不在可信访问名单中", 403);
     if (path && !path.startsWith("/api/")) fail("该服务仅限本机访问", 403);
     res.locals.localProxyOrigin = origin;
-    if (path === "/api/localaccounts/register") fail("请在服务器本机注册账号", 403);
   }
   if (!path?.startsWith("/api/")) return next();
   if (path.startsWith("/api/localaccounts/") && !accountsEnabled) fail("本机账号未启用", 404);
@@ -198,9 +219,15 @@ export function access(req: Request, res: Response, next: NextFunction) {
   if (/^\/api\/(channel|providers\/(account|builtin)|multitenant\/(providers\/builtin|models\/cloud))(\/|$)/.test(path)) {
     fail("本机部署已关闭云端服务", 410);
   }
+  // 原生 EventSource 不能附带自定义请求头。仅此公开的布尔状态流使用同源校验。
+  if (path === "/api/localaccounts/registrationevents" && req.method === "GET") {
+    getAppOrigin(req);
+    return next();
+  }
   if (path.startsWith("/api/localaccounts/")) {
     assertAppRequest(req);
     res.set("Cache-Control", "no-store");
+    if (path === "/api/localaccounts/register" && !registrationEnabled(req)) fail("当前未开放注册", 403);
   } else if (!["GET", "HEAD"].includes(req.method)) getAppOrigin(req);
   const key = sessionKey(req);
   const account = key ? accounts().session(key) : undefined;

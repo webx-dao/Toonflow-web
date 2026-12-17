@@ -1,27 +1,48 @@
-import { copyFile, cp, mkdir, readFile, readdir, rename, unlink, writeAtomic, writeFile } from "@toonflow/file";
+import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, unlink, writeAtomic, writeFile } from "@toonflow/file";
 import { resolve } from "node:path";
 
-export default async function initializePlugins(targetDirectory: string, sourceDirectory: string, fileFilter?: RegExp | readonly string[], revision?: string) {
+export default async function initializePlugins(
+  targetDirectory: string,
+  sourceDirectory: string,
+  fileFilter?: RegExp | readonly string[],
+  revision?: string,
+  mode: "once" | "repair" | "refresh" = "once",
+) {
   const marker = resolve(targetDirectory, "initialized");
   const initialized = await readFile(marker, "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
     throw error;
   });
-  if (initialized !== null && (revision === undefined || initialized === revision)) return;
+  const current = initialized !== null && (revision === undefined || initialized === revision);
+  if (current && mode === "once") return;
 
   const entries = await readdir(sourceDirectory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return null;
+    if (error.code === "ENOENT") return [];
     throw error;
   });
-  if (!entries) return;
-  await mkdir(targetDirectory, { recursive: true });
   const files = entries.filter(file => fileFilter
     ? file.isFile() && (fileFilter instanceof RegExp ? fileFilter.test(file.name) : fileFilter.includes(file.name))
     : file.isDirectory());
-  if (!files.length && revision === undefined) return;
+  if (Array.isArray(fileFilter) && files.length !== fileFilter.length) throw new Error(`内置插件不完整：${sourceDirectory}`);
+  if (!files.length) return;
+  await mkdir(targetDirectory, { recursive: true });
+  if (mode !== "once" && !(await lstat(targetDirectory)).isDirectory()) throw new Error(`内置插件需要普通目录：${targetDirectory}`);
   for (const file of files) {
     const source = resolve(sourceDirectory, file.name);
     const target = resolve(targetDirectory, file.name);
+    if (mode !== "once") {
+      const installed = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (installed && !installed.isFile()) throw new Error(`插件目标不是普通文件：${target}`);
+      // 同版本日常启动只补缺失或空文件，保留从市场安装的版本及本地修改。
+      if (mode === "repair" && (current || revision === undefined) && installed?.size) continue;
+      const sourceBytes = await readFile(source);
+      if (!sourceBytes.length) throw new Error(`内置插件为空：${source}`);
+      if (installed?.size === sourceBytes.length && (await readFile(target)).equals(sourceBytes)) continue;
+      await writeAtomic(target, sourceBytes, { exclusive: !installed, mode: 0o666 });
+      continue;
+    }
     if (revision === undefined) {
       await cp(source, target, { recursive: true, force: false });
       continue;
@@ -38,7 +59,7 @@ export default async function initializePlugins(targetDirectory: string, sourceD
       throw error;
     }
   }
-  // 同一构建只同步一次；安装器移除标记以支持同版本重装，构建变化支持升级和降级。
+  if (current) return;
   await (revision === undefined ? writeFile(marker, "", { flag: "wx" }) : writeAtomic(marker, revision, { mode: 0o666 })).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "EEXIST") throw error;
   });

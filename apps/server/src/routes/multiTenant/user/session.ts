@@ -7,7 +7,7 @@ export default Router().get("/", async (req, res) => {
   if (u.localAccounts.enabled()) {
     u.mcpControl.assertAppRequest(req);
     return res.json(success({
-      enabled: false, publicWeb: false, host: false, registrationEnabled: !res.locals.localProxyOrigin,
+      enabled: false, publicWeb: false, host: false, registrationEnabled: u.localAccounts.registrationEnabled(req),
       localAccount: u.localAccounts.current() ?? null,
     }));
   }

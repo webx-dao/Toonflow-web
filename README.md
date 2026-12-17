@@ -456,17 +456,19 @@ docker compose start
 .\deployLocal.ps1 status
 ```
 
-部署成功后，系统默认浏览器会自动打开 [创作台](http://127.0.0.1:3000/#/home)。也可手动访问 [门户](http://127.0.0.1:3000/)。首次建项目可选择 `data/workspaces/myProject`。登录渠道账号和配置模型按需进行，独立模式的本地工作区不要求云端登录。
+部署成功后，系统默认浏览器会自动打开 [创作台](http://127.0.0.1:3200/#/home)。首次安装请在服务器本机注册首位超级管理员，已有账号登录后即可进入创作台。
 
 `deploy` 按锁文件安装依赖、准备工作目录和 FFmpeg、构建插件与前后端，再在后台启动服务。系统和应用目录都没有 FFmpeg 时，脚本调用项目安装器下载并校验 FFmpeg 和 FFprobe。启动日志见 `work/server.log` 和 `work/serverError.log`。
 
-部署完成后，日常使用可直接双击仓库根目录的脚本。启动和重启复用已有构建，默认端口为 `3000`。执行失败时窗口会保留错误信息。停止或重启前请先保存工作并等待任务结束。
+首次安装、重新部署和迁移到新机器都执行 `.\deployLocal.ps1 deploy`。迁移前请先停服，备份并完整复制原来的 `data/` 到新仓库。脚本会重新构建所有内置节点，等完整构建成功后再将有变化或缺失的同名节点同步到 `data/nodes/`，即使版本号没有变化也会更新。无需删除 `initialized` 标记或重置数据目录。账号、项目、模型配置、其他插件及节点禁用标记均保留。
+
+日常使用可直接双击仓库根目录的脚本，默认端口为 `3200`。启动和重启会补齐缺失或为空的内置节点文件。如果节点构建产物缺失或无效，会单独重建节点。失败时窗口会保留错误信息。停止或重启前请先保存工作并等待任务结束。
 
 | 双击脚本 | 作用 |
 | --- | --- |
-| [startLocal.bat](./startLocal.bat) | 启动服务并在页面可访问后打开创作台。服务已运行时直接打开创作台。 |
-| [stopLocal.bat](./stopLocal.bat) | 停止当前仓库的本机服务。 |
-| [restartLocal.bat](./restartLocal.bat) | 停止服务并等待进程退出，再启动并打开创作台。服务未运行时直接启动。 |
+| [start.bat](./start.bat) | 启动服务并在页面可访问后打开创作台。服务已运行时直接打开创作台。 |
+| [stop.bat](./stop.bat) | 停止当前仓库的本机服务。 |
+| [restart.bat](./restart.bat) | 停止服务并等待进程退出，再启动并打开创作台。服务未运行时直接启动。 |
 
 也可以在 PowerShell 中执行对应的命令。
 
@@ -476,7 +478,7 @@ docker compose start
 .\deployLocal.ps1 restart
 ```
 
-更新源码后先停止服务，再执行 `deploy`。主服务只监听 `127.0.0.1`。如需更换端口，用 PowerShell 给 `deploy`、`start`、`restart` 和 `status` 传入相同的 `-port 3100`。脚本只管理当前仓库的本机进程，已有配置开启多租户或设备互联时会中止启动。请勿让其他进程同时写入同一份 `data/`。详见[架构与数据流](./docs/development.md#项目结构)。
+更新源码后先停止服务，再执行 `deploy`。主服务监听 `0.0.0.0`，远程访问须使用[白名单域名](./docs/toonflowApi.md#本机独立部署)。如需更换端口，用 PowerShell 给各命令传入相同的 `-port 3100`。脚本只管理当前仓库的本机进程，已有配置开启多租户或设备互联时会中止启动。请勿让其他进程同时写入同一份 `data/`。详见[架构与数据流](./docs/development.md#项目结构)。
 
 #### Linux 服务器部署
 
@@ -502,8 +504,8 @@ git clone https://github.com/HBAI-Ltd/Toonflow-app.git
 cd Toonflow-app
 bun install --frozen-lockfile
 
-# 构建内置节点、工具、Web 与 Server
-bun run build:server
+# 构建内置节点、工具、Web 与 Server，并同步内置节点
+bun run build:server --syncNodes
 mkdir -p data/workspaces/myProject
 bun run start:server
 ```

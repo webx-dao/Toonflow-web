@@ -106,8 +106,11 @@ try {
   & $bun apps/server/scripts/prepareLocal.ts "--$action"
   if ($LASTEXITCODE -ne 0) { throw "本机部署环境不可用。" }
   if ($action -eq "deploy") {
-    & $bun run build:server
+    & $bun run build:server --syncNodes
     if ($LASTEXITCODE -ne 0) { throw "生产构建失败，未启动服务。" }
+  } else {
+    & $bun apps/server/scripts/buildStandalone.ts --ensureNodes
+    if ($LASTEXITCODE -ne 0) { throw "内置节点准备失败，未启动服务。请检查构建日志，必要时执行 .\deployLocal.ps1 deploy。" }
   }
   $process = Start-Process -FilePath $bun -ArgumentList $serverArgs -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput "work\server.log" -RedirectStandardError "work\serverError.log"

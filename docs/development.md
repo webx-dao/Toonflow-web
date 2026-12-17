@@ -92,7 +92,8 @@ bun run dev
 | `bun run dev:plugins` | 构建节点和工具，并同步到开发数据目录。 |
 | `bun run dev:desktop` | 同步开发插件、构建 Web，并启动桌面应用。 |
 | `bun run build` | 构建工具、文件扩展、Web、Server、MCP 和技能，不包含画布节点。 |
-| `bun run build:server` | 构建独立部署所需的节点、工具、文件扩展、Web、Server、MCP 和技能。 |
+| `bun run build:server` | 构建独立部署所需的节点、工具、文件扩展、Web、Server、MCP 和技能。默认只生成构建产物。 |
+| `bun run build:server --syncNodes` | 完整构建成功后，将缺失或内容变化的内置节点同步到目标数据目录。用于停服后的安装、重部署和迁移。 |
 | `bun run build:nodes` | 构建节点到 `build/nodes/`，不写入 `data/nodes/`。 |
 | `bun run build:tools` | 构建默认工具到 `build/tools/`，不写入 `data/tools/`；不包含可选的插件开发套件。 |
 | `bun run start:server` | 运行 `build/server/` 中已构建的服务。 |
@@ -155,11 +156,13 @@ const app = await createApp({ webRoot: "build/web", resolveModelRunner });
 首次从源码运行，完成依赖安装后执行：
 
 ```sh
-bun run build:server
+bun run build:server --syncNodes
 bun build/server/index.js
 ```
 
-然后打开 `http://127.0.0.1:3000/#/home`。服务默认使用仓库根目录的 `data/`。内置节点和工具按应用版本同步，文件扩展按版本和内容摘要判断更新，技能首次安装后保留用户修改。迁移时应备份完整数据目录，在目标机器上重新安装锁定依赖并构建。单独复制 `build/` 会缺少运行依赖。
+然后打开 `http://127.0.0.1:3000/#/home`。服务默认使用仓库根目录的 `data/`。自定义 `TOONFLOW_DATA_DIR` 时，部署和启动须指定同一数据目录。独立服务每次启动都会从 `build/nodes/` 补齐缺失或为空的内置节点，同版本的 `initialized` 标记不会阻止修复。工具按应用版本同步，文件扩展按版本和内容摘要判断更新，技能首次安装后保留用户修改。
+
+迁移时先停服并备份完整数据目录，在目标机器恢复数据，重新安装锁定依赖，再执行上述构建和启动命令。单独复制 `build/` 会缺少运行依赖。Windows 可直接执行 [本机部署脚本](../README.md#windows-x64-本机部署)。
 
 独立 Server 采用单进程运行，监听 `0.0.0.0`，默认强制账号登录。开发时使用 `http://127.0.0.1:3200`，远程访问须使用[白名单域名](./toonflowApi.md#本机独立部署)。桌面端复用同一个 `createApp`，在主进程监听系统分配的本机端口。目录选择、原生保存与桌面更新等接口仅由桌面宿主提供。
 

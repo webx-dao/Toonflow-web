@@ -17,9 +17,16 @@ export type LocalAccount = {
 };
 
 export const localAccount = shallowRef<LocalAccount | null>(null);
+export const registrationEnabled = ref(false);
 export const sessionIssue = ref<"expired" | "changed" | "role" | null>(null);
 let pendingProfile: Promise<LocalAccount> | undefined;
 let sessionChannel: BroadcastChannel | undefined;
+
+export function observeRegistration() {
+  const source = new EventSource("/api/localAccounts/registrationEvents");
+  source.onmessage = event => { registrationEnabled.value = event.data === "true"; };
+  return () => source.close();
+}
 
 export function showLocalSignIn() {
   const home = window.location.hash;

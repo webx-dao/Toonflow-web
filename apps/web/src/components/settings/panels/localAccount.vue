@@ -18,7 +18,14 @@
     <p>图片、视频和音频共用媒体额度，文字单独计量。按供应商返回的实际 token 累计，未返回用量的请求单独计次，不扣额度。达到上限后暂停该类新请求。</p>
     <el-alert v-if="failure" type="error" :title="failure" :closable="false" />
     <template v-if="manageUsers">
-      <h3>用户管理</h3>
+      <header class="managementHeader">
+        <h3>用户管理</h3>
+        <label class="registration">
+          允许用户注册
+          <el-switch :modelValue="registrationEnabled" aria-label="允许用户注册"
+            :loading="saving === 'registration'" :disabled="!!saving || loading" @change="setRegistration" />
+        </label>
+      </header>
       <p>额度为累计上限，填 0 表示不限。调整上限会保留已用量。</p>
       <article v-for="user in users" :key="user.id">
         <header>
@@ -70,7 +77,7 @@ import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import http from "@/lib/http";
 import accountPassword from "@/components/accountPassword.vue";
-import { localAccount, refreshLocalAccount, sessionIssue, type LocalAccount } from "@/stores/localAccount";
+import { localAccount, observeRegistration, refreshLocalAccount, registrationEnabled, sessionIssue, type LocalAccount } from "@/stores/localAccount";
 import { canOpenSettings } from "@/stores/settings";
 
 const props = defineProps<{ visible: boolean; personal?: boolean }>();
@@ -91,6 +98,21 @@ const kinds = [
 const format = (value: number) => value.toLocaleString("zh-CN");
 
 watch(() => props.visible && !sessionIssue.value, ready => { if (ready) void load(); }, { immediate: true });
+watch(() => props.visible && manageUsers.value && !sessionIssue.value, (ready, _, onCleanup) => {
+  if (ready) onCleanup(observeRegistration());
+}, { immediate: true });
+
+async function setRegistration(enabled: boolean | string | number) {
+  if (!manageUsers.value || saving.value || loading.value || typeof enabled !== "boolean") return;
+  saving.value = "registration";
+  try {
+    const saved = await http<{ enabled: boolean }>({ method: "PUT", url: "/api/localAccounts/registration", data: { enabled } });
+    registrationEnabled.value = saved.enabled;
+    ElMessage.success(saved.enabled ? "已允许本机和公网注册" : "已关闭用户注册");
+  } catch (cause) {
+    ElMessage.error(cause instanceof Error ? cause.message : "保存注册设置失败");
+  } finally { saving.value = ""; }
+}
 
 async function load() {
   if (loading.value || saving.value) return;
@@ -149,7 +171,11 @@ async function update(user: LocalAccount, action: "role" | "status" | "limits") 
 .accountPanel {
   header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; overflow-wrap: anywhere; }
   p, small { color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
-  h3 { margin: 28px 0 6px; font-size: 16px; }
+  .managementHeader {
+    margin: 28px 0 6px;
+    h3 { margin: 0; font-size: 16px; }
+    .registration { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  }
   .metrics {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-top: 16px;
     .metric { display: grid; gap: 8px; padding: 16px; border-radius: 10px; background: var(--el-fill-color-light);
