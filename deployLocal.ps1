@@ -7,7 +7,7 @@
 
 $ErrorActionPreference = "Stop"
 $entry = Join-Path $PSScriptRoot "build\server\index.js"
-$serverArgs = '"{0}" --local' -f $entry
+$serverArgs = '"{0}"' -f $entry
 $url = "http://127.0.0.1:$port"
 $studioUrl = "$url/#/home"
 
@@ -45,7 +45,7 @@ $serviceLock = [System.Threading.Mutex]::new($false, $lockName, [ref]$created)
 Push-Location -LiteralPath $PSScriptRoot
 try {
   if (!$created) { throw "当前仓库正在执行其他部署或启停操作，请稍后再试。" }
-  # 以当前仓库的绝对入口和启动参数识别进程，不能按端口或 bun.exe 名称停止服务。
+  # 只匹配当前仓库的完整入口，不能按端口或 bun.exe 名称停止服务。
   $running = @(Get-CimInstance Win32_Process -Filter "Name = 'bun.exe'" | Where-Object {
     $_.CommandLine -and $_.CommandLine.TrimEnd().EndsWith(" $serverArgs", [StringComparison]::OrdinalIgnoreCase)
   })
@@ -114,9 +114,9 @@ try {
   $deadline = (Get-Date).AddSeconds(45)
   while (!$process.HasExited -and (Get-Date) -lt $deadline) {
     # 先用本机监听列表等待端口出现，再核对归属，避免启动期间反复查询进程端口。
-    if ((hasLocalListener) -and (Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $port -OwningProcess $process.Id -ErrorAction SilentlyContinue)) {
+    if ((hasLocalListener) -and (Get-NetTCPConnection -State Listen -LocalAddress "0.0.0.0" -LocalPort $port -OwningProcess $process.Id -ErrorAction SilentlyContinue)) {
       openLocalStudio
-      Write-Host "本机服务已启动，PID $($process.Id)  门户 $url/  创作台 $studioUrl"
+      Write-Host "服务已启动，PID $($process.Id)  监听 0.0.0.0:$port  本机创作台 $studioUrl"
       return
     }
     Start-Sleep -Milliseconds 300

@@ -1,4 +1,4 @@
-import { localDeployment } from "@/lib/localDeployment";
+import { isLocalDeployment } from "@/utils/multiTenant/mode";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import { getSupportedThinkingLevels, type KnownApi, type Model, type ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { defaultThinkingLevels, thinkingLevels, type ThinkingLevel } from "@/lib/modelReasoning";
@@ -55,7 +55,7 @@ export const accountProviderSchema = providerSchema.extend({
 });
 
 export function getAccountToken() {
-  if (localDeployment) return "";
+  if (isLocalDeployment()) return "";
   const account = conf.get("settings", {}).toonflowAccount as { token?: unknown } | null | undefined;
   return typeof account?.token === "string" ? account.token.trim() : "";
 }

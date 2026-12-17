@@ -156,12 +156,12 @@ const app = await createApp({ webRoot: "build/web", resolveModelRunner });
 
 ```sh
 bun run build:server
-bun build/server/index.js --local
+bun build/server/index.js
 ```
 
 然后打开 `http://127.0.0.1:3000/#/home`。服务默认使用仓库根目录的 `data/`。内置节点和工具按应用版本同步，文件扩展按版本和内容摘要判断更新，技能首次安装后保留用户修改。迁移时应备份完整数据目录，在目标机器上重新安装锁定依赖并构建。单独复制 `build/` 会缺少运行依赖。
 
-独立 Server 采用单进程运行。桌面端复用同一个 `createApp`，在主进程监听系统分配的本机端口。目录选择、原生保存与桌面更新等接口仅由桌面宿主提供。
+独立 Server 采用单进程运行，监听 `0.0.0.0`，默认强制账号登录。开发时使用 `http://127.0.0.1:3200`，远程访问须使用[白名单域名](./toonflowApi.md#本机独立部署)。桌面端复用同一个 `createApp`，在主进程监听系统分配的本机端口。目录选择、原生保存与桌面更新等接口仅由桌面宿主提供。
 
 </details>
 

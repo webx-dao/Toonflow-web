@@ -4,9 +4,9 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { lstat, readdir, realpath } from "@toonflow/file";
 import type { Request, Response, NextFunction } from "express";
 import { adminAccountSchema, openLocalAccounts, passwordSchema } from "@toonflow/multi-tenant-auth";
-import { localDeployment, trustedProxyHosts } from "@/lib/localDeployment";
+import { isLocalClient, trustedProxyOrigin } from "@/lib/localDeployment";
 import conf from "@/utils/conf";
-import { isEnabled } from "@/utils/multiTenant/mode";
+import { isLocalDeployment } from "@/utils/multiTenant/mode";
 import { assertAppRequest, getAppOrigin } from "@/utils/mcp/control";
 import { accessPath } from "@/lib/middleware";
 import { z } from "zod";
@@ -28,7 +28,7 @@ export const credentials = {
   captcha: z.string().regex(/^\d{5}$/),
 };
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
-export const enabled = () => localDeployment && !isEnabled();
+export const enabled = isLocalDeployment;
 export const current = () => identity.getStore();
 
 export function runScheduled<T>(id: string | undefined, action: () => T) {
@@ -181,24 +181,23 @@ export function admin() {
 
 export function access(req: Request, res: Response, next: NextFunction) {
   const path = accessPath(req);
-  const localHost = ["127.0.0.1", "localhost", "[::1]"].includes(req.hostname?.toLowerCase());
+  const localHost = isLocalClient(req);
   if (localHost && !path) return next();
   const accountsEnabled = enabled();
   if (accountsEnabled && !localHost) {
     // 代理保留原始 Host。域名只开放创作 Web，不赋予本机设备权限，也不信任转发头提供的身份。
-    const host = req.get("host")?.toLowerCase().replace(/:443$/, "");
-    if (!host || !trustedProxyHosts.includes(host)) fail("该域名不在可信访问名单中", 403);
+    const origin = trustedProxyOrigin(req);
+    if (!origin) fail("该域名不在可信访问名单中", 403);
     if (path && !path.startsWith("/api/")) fail("该服务仅限本机访问", 403);
-    res.locals.localProxyOrigin = `https://${host}`;
+    res.locals.localProxyOrigin = origin;
     if (path === "/api/localaccounts/register") fail("请在服务器本机注册账号", 403);
   }
   if (!path?.startsWith("/api/")) return next();
   if (path.startsWith("/api/localaccounts/") && !accountsEnabled) fail("本机账号未启用", 404);
-  if (!localDeployment) return next();
+  if (!accountsEnabled) return next();
   if (/^\/api\/(channel|providers\/(account|builtin)|multitenant\/(providers\/builtin|models\/cloud))(\/|$)/.test(path)) {
     fail("本机部署已关闭云端服务", 410);
   }
-  if (!accountsEnabled) return next();
   if (path.startsWith("/api/localaccounts/")) {
     assertAppRequest(req);
     res.set("Cache-Control", "no-store");

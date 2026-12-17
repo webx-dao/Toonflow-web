@@ -516,7 +516,7 @@ bun run start:server
 
 ### 4.4 访问与数据说明
 
-- `bun run start:server` 默认使用端口 `3000`，可通过 `TOONFLOW_SERVER_PORT` 指定。`bun run dev` 默认使用前端端口 `3200` 和后端端口 `3300`。这两个命令均启用本机账号，未登录访问 `/#/home` 会进入登录页。直接运行构建产物时请使用 `bun build/server/index.js --local`。切换启动方式前请先停止使用同一数据目录的旧服务。
+- `bun run start:server` 和 `bun build/server/index.js` 默认使用端口 `3000`，可通过 `TOONFLOW_SERVER_PORT` 指定。Windows 启停脚本默认使用 `3200`，`bun run dev` 默认使用前端端口 `3200` 和后端端口 `3300`。独立服务监听 `0.0.0.0`，默认要求账号登录。未登录访问 `/#/home` 会进入登录页。请按[访问规则](docs/toonflowApi.md#本机独立部署)配置反向代理，切换启动方式前先停止使用同一数据目录的旧服务。
 - 个人远程使用可在自己的电脑上执行 `ssh -N -L 3000:127.0.0.1:3000 用户名@服务器地址`，保持连接后打开 `http://127.0.0.1:3000`，无需将服务器的 `3000` 端口向公网开放。
 - 直接安装时，配置、插件与工作区默认保存在仓库的 `data/`；Docker 安装则保存在数据卷内的 `/app/data/`。迁移或备份时请完整保留。进入页面后选择服务器工作区内的 `myProject`，更多项目可在对应的 `workspaces/` 下创建子目录。
 - 两种安装方式均包含系统 FFmpeg。模型服务的 API Key 仍需在页面内配置。

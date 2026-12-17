@@ -1,11 +1,10 @@
-import { localDeployment } from "@/lib/localDeployment";
 import { resolve } from "node:path";
 import { createApp } from "./app";
 import { appVersion } from "../../../appVersion";
 
 const startTime = Date.now();
 const realPort = Number(process.env.TOONFLOW_SERVER_PORT || 3000);
-const host = localDeployment ? "127.0.0.1" : undefined;
+const host = "0.0.0.0";
 if (!Number.isInteger(realPort) || realPort < 1 || realPort > 65535) throw new Error("TOONFLOW_SERVER_PORT 必须是 1–65535 之间的整数");
 // 源码位于 apps/server/src，生产构建位于 build/server，均从文件位置定位根目录。
 const fromSource = import.meta.path.endsWith(".ts");
@@ -34,7 +33,7 @@ const server = app.listen({ port: realPort, host }, async (error?: Error) => {
   await initializeMcpRuntime(app, `http://127.0.0.1:${realPort}`, resolve(appDirectory, fromSource ? "packages/mcp/src/stdio.ts" : "build/mcp/stdio.js"));
   await startMobileLinkRuntime(app).catch(error => console.error("设备互联启动失败：", error));
   startAutomations();
-  console.log(`[服务启动成功]: http://${host ?? "localhost"}:${realPort}`);
+  console.log(`[服务启动成功]: http://${host}:${realPort}`);
   console.log(`[启动耗时]: ${(Date.now() - startTime).toFixed(2)}ms`);
 });
 

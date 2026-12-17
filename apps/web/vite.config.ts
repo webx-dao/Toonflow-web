@@ -10,7 +10,7 @@ import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
 import { appVersion } from "../../appVersion.ts";
 import postcssConfig from "../../postcss.config.ts";
 import { i18nPlugin } from "@toonflow/i18n/vite";
-import { trustedProxyHosts } from "@toonflow/server/localDeployment";
+import { isLocalClient, trustedProxyHosts, trustedProxyOrigin } from "@toonflow/server/localDeployment";
 
 const serverOrigin = `http://127.0.0.1:${process.env.TOONFLOW_SERVER_PORT || 3000}`;
 
@@ -27,6 +27,8 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     allowedHosts: ["localhost", "127.0.0.1", ...trustedProxyHosts],
+    // 限制开发服务器的文件范围，仓库根目录下的 data 和 work 不作为静态文件提供。
+    fs: { allow: ["../../apps", "../../packages", "../../node_modules"] },
     proxy: {
       "/mcp": { target: serverOrigin, changeOrigin: false },
       "/a2a": { target: serverOrigin, changeOrigin: false },
@@ -65,6 +67,17 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
+    {
+      name: "trustedHost",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (isLocalClient(req) || trustedProxyOrigin(req)) return next();
+          res.statusCode = 403;
+          res.end("Forbidden");
+        });
+      },
+    },
     {
       name: "compressDiagramModules",
       apply: "build",

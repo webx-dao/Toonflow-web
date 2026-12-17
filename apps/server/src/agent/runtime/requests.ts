@@ -1,4 +1,4 @@
-import { localDeployment } from "@/lib/localDeployment";
+import { isLocalDeployment } from "@/utils/multiTenant/mode";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { raceWithAbortSignal } from "@earendil-works/pi-ai/utils/abort";
 import type { AssistantMessage, AssistantMessageEvent, ImageContent, Message, TextContent } from "@earendil-works/pi-ai";
@@ -115,7 +115,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
           protocol: model.api,
           headers: Object.fromEntries([model.headers, auth?.auth.headers, options?.headers].flatMap(headers =>
             Object.entries(headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]))),
-        }, { fetch: configured?.execution || localDeployment ? usageTracker.fetch(options?.fetch ?? globalThis.fetch) : options?.fetch, signal: options?.signal });
+        }, { fetch: configured?.execution || isLocalDeployment() ? usageTracker.fetch(options?.fetch ?? globalThis.fetch) : options?.fetch, signal: options?.signal });
         const maxRequestImageBytes = limits?.maxRequestImageBytes ?? provider?.maxRequestImageBytes ?? 20 * 1024 * 1024;
         const maxRequestBytes = limits?.maxRequestBytes ?? provider?.maxRequestBytes ?? 32 * 1024 * 1024;
         for (const value of [maxRequestImageBytes, maxRequestBytes]) {
@@ -390,7 +390,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
           },
           failure,
         }) : { value: await execute(), billing: undefined };
-        if (localDeployment && !configured?.execution) await usageTracker.usage();
+        if (isLocalDeployment() && !configured?.execution) await usageTracker.usage();
         if (result.billing?.status === "held") throw new Error("模型账务处理失败，请联系管理员");
         output.push(result.value);
       } catch (error) {

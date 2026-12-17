@@ -17,7 +17,7 @@ export function getRuntimePlatform() {
   const local = desktop || nativeDevelopment;
 
   return {
-    os, development, desktop, mobile, local,
+    os, development, desktop, mobile, local, server: runtimeHost === "server",
     nativeDevelopment,
     browserSupported: desktop || development,
     // 独立 Linux 服务仍保留服务器工作区边界；桌面宿主始终限制 Host。

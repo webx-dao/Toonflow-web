@@ -1,5 +1,4 @@
 import { observeMediaUsage } from "@/utils/localAccounts/usage";
-import { localDeployment } from "@/lib/localDeployment";
 import { t, translateMessage, validationOptions } from "@/lib/i18n";
 
 import { createHash } from "node:crypto";
@@ -12,7 +11,7 @@ import { parse, parseExpression } from "@babel/parser";
 import { z } from "zod";
 import { getRuntimePlatform } from "@/lib/platform";
 import conf from "@/utils/conf";
-import { isEnabled } from "@/utils/multiTenant/mode";
+import { isEnabled, isLocalDeployment } from "@/utils/multiTenant/mode";
 import { accountProviderSchema, getAccountProvider, getAccountToken, providerSchema } from "@/utils/ai/provider";
 import type { ProviderSources } from "@/utils/channel/types";
 import { convertAudio } from "@/utils/media/audioProcessor";
@@ -435,7 +434,7 @@ async function readProvider(path: string, fileName: string) {
 }
 
 export async function getMediaProvider(id: string) {
-  if (localDeployment && id.toLowerCase() === "toonflow") invalid("本机部署已关闭账号供应商，请重新选择媒体模型", 410);
+  if (isLocalDeployment() && id.toLowerCase() === "toonflow") invalid("本机部署已关闭账号供应商，请重新选择媒体模型", 410);
   if (!providerIdSchema.safeParse(id).success) invalid("供应商 ID 无效");
   const path = await directory();
   if (!path) invalid("请先在媒体模型设置中添加供应商", 404);
@@ -461,7 +460,8 @@ export async function listMediaProviders() {
   const path = await directory();
   if (!path) return [];
   const files = await readdir(path, { withFileTypes: true });
-  return Promise.all(files.filter(file => (!localDeployment || file.name.toLowerCase() !== "toonflow.ts") && file.isFile() && mediaProviderFileSchema.safeParse(file.name).success)
+  const local = isLocalDeployment();
+  return Promise.all(files.filter(file => (!local || file.name.toLowerCase() !== "toonflow.ts") && file.isFile() && mediaProviderFileSchema.safeParse(file.name).success)
     .sort((left, right) => left.name.localeCompare(right.name)).map(async file => {
       let current = { fileName: file.name, id: file.name.slice(0, -3), source: "", revision: "" };
       try {
@@ -630,7 +630,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
   saveTaskData?: (data: ProviderTaskData) => Promise<void>, platformAccount = false) {
   signal?.throwIfAborted();
   const { id, value, terminal } = parseProvider(source);
-  if (localDeployment && id.toLowerCase() === "toonflow") invalid("本机部署已关闭账号供应商", 410);
+  if (isLocalDeployment() && id.toLowerCase() === "toonflow") invalid("本机部署已关闭账号供应商", 410);
   if (platformAccount && id !== "toonflow") invalid("账号媒体供应商 ID 必须为 toonflow", 403);
   if (id === "toonflow") {
     if (!platformAccount) {

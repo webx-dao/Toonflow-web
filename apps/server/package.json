@@ -26,9 +26,9 @@
   },
   "scripts": {
     "routes": "bun src/core.ts",
-    "dev": "TOONFLOW_SERVER_PORT=3300 NODE_ENV=production bun --watch src/index.ts --local",
+    "dev": "TOONFLOW_SERVER_PORT=3300 NODE_ENV=production bun --watch src/index.ts",
     "build": "bun scripts/build.ts",
-    "start": "bun ../../build/server/index.js --local",
+    "start": "bun ../../build/server/index.js",
     "typecheck": "tsc"
   },
   "dependencies": {

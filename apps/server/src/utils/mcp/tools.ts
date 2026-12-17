@@ -1,4 +1,4 @@
-import { localDeployment } from "@/lib/localDeployment";
+import { isLocalDeployment } from "@/utils/multiTenant/mode";
 import { resolveRequestLocale, runWithLocale, t } from "@/lib/i18n";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Request } from "express";
@@ -155,7 +155,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
       return { connections: listConnections(), workspaceRoot, ...(pluginError ? { pluginError } : {}) };
     },
   }];
-  if (!localDeployment) {
+  if (!isLocalDeployment()) {
     tools.push(wrapTool("searchPluginMarket", t`搜索元镜视界插件市场，返回可用于申请安装的插件 ID。`, z.toJSONSchema(searchPluginMarketSchema, { io: "input" }), async (args, _target, signal) =>
       searchPluginMarket(args, signal)));
     tools.push(wrapTool("installMarketPlugin", t`按市场插件 ID 向目标元镜视界页面请求安装，用户允许后下载并安装。`, z.toJSONSchema(installMarketPluginSchema), async (args, target, signal) => {

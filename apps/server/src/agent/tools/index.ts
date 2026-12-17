@@ -1,4 +1,4 @@
-import { localDeployment } from "@/lib/localDeployment";
+import { isLocalDeployment } from "@/utils/multiTenant/mode";
 import { t, translateError } from "@/lib/i18n";
 import { listMediaModels, generateMedia } from "@/utils/media/generation";
 import { createWorkspaceFfmpeg, executeWorkspaceFfmpeg } from "@/utils/ffmpeg";
@@ -172,7 +172,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
 }
 
 export async function createAgentTools(cwd: string, canvas?: CanvasContext, question?: QuestionContext, includeMcp = true): Promise<ToolDefinition[]> {
-  const tools = localDeployment ? [] : createPluginMarketTools(question);
+  const tools = isLocalDeployment() ? [] : createPluginMarketTools(question);
   // 记录工具来源：重名时报出两个插件，例如旧版 word3dMap 节点与内置白模预演都提供 kilnPrepare。
   const names = new Map(tools.map(tool => [tool.name, "元镜视界"]));
   const context = createAgentToolContext(cwd, {}, canvas, question);
