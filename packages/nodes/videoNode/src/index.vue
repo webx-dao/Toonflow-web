@@ -3,7 +3,7 @@
     v-bind="nodeProps"
     :titleDetail="resolution"
     :processing="task"
-    :topVisible="node.selected && !task"
+    :topVisible="previewReady && node.selected && !task"
     topWidth="max-content"
     :downloadUrl="!exporting && outputFile ? previewUrl : ''"
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"

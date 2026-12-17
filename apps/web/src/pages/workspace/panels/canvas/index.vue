@@ -319,11 +319,11 @@ let dragPreview: { elements: HTMLElement[]; toolbar: HTMLElement | null } | unde
 // 总览中无连线、无父子关系的多选可整体平移。复制、分组、吸附或位移不一致时沿用逐帧模型更新。
 function prepareDragPreview(nodes: GraphNode[]) {
   const root = canvasElement.value;
-  if (!root || !overview.value || nodes.length < 16 || !flow.nodesSelectionActive.value || !CSS.supports("translate", "1px")) return;
+  if (!root || !overview.value || snapEnabled.value || nodes.length < 16 || !flow.nodesSelectionActive.value || !CSS.supports("translate", "1px")) return;
   if (nodes.some(node => node.parentNode || node.isParent || node.expandParent || flow.connectionLookup.value.get(node.id)?.size)) return;
   const ids = new Set(nodes.map(node => node.id));
   const elements = Array.from(root.querySelectorAll<HTMLElement>(".vue-flow__node.selected"));
-  if (elements.length !== ids.size || elements.some(element => !ids.has(element.dataset.id!) || element.style.translate)) return;
+  if (elements.length !== ids.size || elements.some(element => !ids.has(element.dataset.id ?? "") || element.style.translate)) return;
   const rect = root.querySelector<HTMLElement>(".vue-flow__nodesselection-rect");
   if (!rect) return;
   elements.push(rect);
@@ -333,7 +333,7 @@ function prepareDragPreview(nodes: GraphNode[]) {
 function renderDragPositions() {
   dragFrame = undefined;
   const changes = pendingPositions;
-  if (!dragPreview || !changes?.length) return flushDragPositions();
+  if (!dragPreview || !changes?.length || changes.length !== dragPreview.elements.length - 1) return flushDragPositions();
   const { from, position } = changes[0];
   const x = position.x - from.x;
   const y = position.y - from.y;
@@ -362,7 +362,8 @@ function updateCanvasNodes(changes: NodeChange[]) {
   if (!changes.length) return;
   // Vue Flow 每次发出完整拖动集合，松手事件只带 dragging=false，需要先落下最后一帧坐标。
   // 拖动复制同步读取并复原原节点位置，仍逐次处理。
-  if (!dragCopy && changes.length >= 16 && changes.every((change): change is NodePositionChange => change.type === "position" && change.dragging === true)) {
+  if (!dragCopy && changes.length >= 16 && changes.every((change): change is NodePositionChange =>
+    change.type === "position" && change.dragging === true && !!change.position && !!change.from)) {
     pendingPositions = changes;
     dragFrame ??= requestAnimationFrame(renderDragPositions);
     return;

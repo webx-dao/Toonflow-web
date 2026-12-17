@@ -4,7 +4,7 @@ import { useNodePreviewReady } from "./useNodePreviewReady";
 
 export interface WorkspaceFiles {
   list(path?: string): Promise<{ directory: string; entries: { name: string; path: string; type: "file" | "directory" }[] }>;
-  read(path: string): Promise<ArrayBuffer>;
+  read(path: string, signal?: AbortSignal): Promise<ArrayBuffer>;
   acquireUrl?(path: string, mimeType: string, stream?: boolean): { url: Promise<string>; release(): void };
   previewKey?(path: string, mimeType: string, signal: AbortSignal): Promise<string | undefined>;
   readText(path: string, maxBytes?: number, signal?: AbortSignal): Promise<string>;

@@ -135,7 +135,7 @@
       <div
         v-if="$slots.overview && !previewReady && !documentTarget && !loading && !processing"
         class="contentCard deferredCard"
-        :class="{ selected: node.selected || connectionTarget }"
+        :class="{ selected: connectionTarget }"
         :style="{ minHeight: `${cardHeight}px` }">
         <slot name="overview" />
       </div>
@@ -950,6 +950,7 @@ watch(
       border-radius: var(--el-card-border-radius, var(--el-border-radius-base));
     }
 
+    :global(.vue-flow__node.selected .nodeSkeleton .deferredCard),
     .contentCard.selected {
       border-color: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-border-color-light));
     }

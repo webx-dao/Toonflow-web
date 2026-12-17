@@ -8,11 +8,21 @@ import { useNodeFiles, useNodePreviewReady, type NodeMediaValue, type WorkspaceF
 
 type Thumbnail = { src: string; aspect: number };
 type Entry = { users: number; controller: AbortController; result: Promise<Thumbnail | undefined> };
-// 同一画布的副本共享缩略图。每个插件最多同时解码三份素材，不为每个视频常驻播放器。
+// 文件版本查询不占用解码名额。每个插件最多同时解码三份素材，不为每个视频常驻播放器。
 const thumbnails = new WeakMap<WorkspaceFiles, Map<string, Entry>>();
-const queues = [Promise.resolve(), Promise.resolve(), Promise.resolve()];
+const lookups = Array.from({ length: 8 }, () => Promise.resolve());
+const decoders = Array.from({ length: 3 }, () => Promise.resolve());
 
-const storagePrefix = "toonflow:overview:1:";
+function enqueue<T>(queues: Promise<void>[], signal: AbortSignal, paused: () => boolean, task: () => Promise<T>) {
+  const result = queues.shift()!.then(async () => {
+    while (!signal.aborted && paused()) await new Promise(resolve => setTimeout(resolve, 100));
+    if (!signal.aborted) return task();
+  }).catch(() => undefined);
+  queues.push(result.then(() => {}));
+  return result;
+}
+
+const storagePrefix = "toonflow:overview:3:";
 function cachedThumbnail(key: string): Thumbnail | undefined {
   try {
     const raw = sessionStorage.getItem(storagePrefix + key);
@@ -43,15 +53,35 @@ function encodeThumbnail(canvas: HTMLCanvasElement) {
       reader.onload = () => resolve(String(reader.result));
       reader.onerror = reject;
       reader.readAsDataURL(blob);
-    }, "image/webp", 0.68);
+    }, "image/webp", 0.52);
   });
 }
 
+function drawThumbnail(media: CanvasImageSource, width: number, height: number) {
+  if (!width || !height) return;
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 64 / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return;
+  context.drawImage(media, 0, 0, canvas.width, canvas.height);
+  return encodeThumbnail(canvas).then(src => ({ src, aspect: width / height }));
+}
+
 async function readThumbnail(files: WorkspaceFiles, file: NodeMediaValue, signal: AbortSignal) {
-  const key = await files.previewKey?.(file.url, file.mimeType, signal).catch(() => undefined);
-  signal.throwIfAborted();
-  const cached = key && cachedThumbnail(key);
-  if (cached) return cached;
+  // 常见位图直接从文件异步解码，缩小后立即释放原图，不把大图挂到 DOM。
+  if (typeof createImageBitmap === "function" && /^image\/(jpeg|png|webp|avif)$/i.test(file.mimeType)) {
+    const data = await files.read(file.url, signal);
+    signal.throwIfAborted();
+    const bitmap = await createImageBitmap(new Blob([data], { type: file.mimeType }));
+    try {
+      if (!signal.aborted) return drawThumbnail(bitmap, bitmap.width, bitmap.height);
+    } finally {
+      bitmap.close();
+    }
+    return;
+  }
   const video = file.mimeType.startsWith("video/");
   const source = files.acquireUrl?.(file.url, file.mimeType, video);
   if (!source) return;
@@ -68,32 +98,31 @@ async function readThumbnail(files: WorkspaceFiles, file: NodeMediaValue, signal
         media.muted = true;
         media.playsInline = true;
         media.onloadeddata = () => resolve();
+        media.src = url;
       } else {
         media.decoding = "async";
-        media.onload = () => media.decode().then(resolve, reject);
+        media.src = url;
+        media.decode().then(resolve, reject);
       }
-      media.src = url;
     });
-    const [width, height] = media instanceof HTMLVideoElement
-      ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
-    if (!width || !height) return;
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 96 / Math.max(width, height));
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    context.drawImage(media, 0, 0, canvas.width, canvas.height);
-    const src = encodeThumbnail(canvas);
-    const result = { src: await src, aspect: width / height };
-    if (key && !signal.aborted) storeThumbnail(key, result);
-    return result;
+    return media instanceof HTMLVideoElement
+      ? drawThumbnail(media, media.videoWidth, media.videoHeight) : drawThumbnail(media, media.naturalWidth, media.naturalHeight);
   } finally {
     clearTimeout(timer);
     media.removeAttribute("src");
     if (media instanceof HTMLVideoElement) media.load();
     source.release();
   }
+}
+
+async function loadThumbnail(files: WorkspaceFiles, file: NodeMediaValue, signal: AbortSignal, paused: () => boolean) {
+  const key = files.previewKey && await enqueue(lookups, signal, paused, () => files.previewKey!(file.url, file.mimeType, signal));
+  if (signal.aborted) return;
+  const cached = key && cachedThumbnail(key);
+  if (cached) return cached;
+  const result = await enqueue(decoders, signal, paused, () => readThumbnail(files, file, signal));
+  if (key && result && !signal.aborted) storeThumbnail(key, result);
+  return result;
 }
 
 // 同批改变卡片比例，让 Vue Flow 合并尺寸测量。框选和拖动期间保留开始时的边界。
@@ -106,7 +135,7 @@ function queueUpdate(update: () => void) {
     const batch = updates;
     updates = [];
     for (const apply of batch) apply();
-  }, 180);
+  }, 400);
 }
 </script>
 
@@ -130,14 +159,9 @@ watch(requested, (file, _, onCleanup) => {
   const key = JSON.stringify([file.url, file.mimeType]);
   let entry = cache.get(key);
   if (!entry) {
-    const queue = queues.shift()!;
     const controller = new AbortController();
     // 缩略图失败不触发批量转码。放大时仍由完整预览处理兼容格式和错误。
-    const result = queue.then(async () => {
-      while (!controller.signal.aborted && paused()) await new Promise(resolve => setTimeout(resolve, 100));
-      if (!controller.signal.aborted) return readThumbnail(files, file, controller.signal);
-    }).catch(() => undefined);
-    queues.push(result.then(() => {}));
+    const result = loadThumbnail(files, file, controller.signal, paused);
     entry = { users: 0, controller, result };
     cache.set(key, entry);
   }
