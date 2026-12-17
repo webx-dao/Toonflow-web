@@ -1,4 +1,5 @@
 import type { ElectrobunConfig } from "./.hutch/devkit/api/config/ElectrobunConfig.ts";
+import { appVersion } from "./appVersion.ts";
 import runtimeInfo from "./apps/desktop/runtimeInfo.json" with { type: "json" };
 
 const startupTarget = process.platform === "darwin" ? (process.arch === "x64" ? "macX64" : "macArm64")
@@ -11,7 +12,7 @@ export default {
   app: {
     name: "toonflow",
     identifier: "local.toonflow.desktop",
-    version: process.env.appVersion ?? "2.0.0",
+    version: appVersion,
     urlSchemes: ["toonflow"],
   },
   build: {
