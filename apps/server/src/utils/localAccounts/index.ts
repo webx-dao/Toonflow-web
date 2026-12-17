@@ -8,7 +8,7 @@ import { localDeployment } from "@/lib/localDeployment";
 import conf from "@/utils/conf";
 import { isEnabled } from "@/utils/multiTenant/mode";
 import { assertAppRequest, getAppOrigin } from "@/utils/mcp/control";
-import { accessPath } from "@/utils/multiTenant/runtime";
+import { accessPath } from "@/lib/middleware";
 import { z } from "zod";
 
 type Accounts = ReturnType<typeof openLocalAccounts>;
