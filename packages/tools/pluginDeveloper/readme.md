@@ -2,7 +2,7 @@
 
 这是元镜视界的内置工具，源码位于 `packages/tools/pluginDeveloper`，随默认工具构建和打包。节点和工具的源码编译复用现有脚手架与工作区依赖，无需注册本地链接。
 
-在本工具目录构建，产物为仓库根目录的 `build/tools/pluginDeveloper.tool.js`。常用依赖会预编译并压成 ZIP 嵌入该文件，构建时按最终 JS 的实际字节数限制在 10 MB 以下：
+在本工具目录执行以下命令，产物为仓库根目录的 `build/tools/pluginDeveloper.tool.js`。构建脚本将预编译依赖打包成 ZIP，再用 Zstandard 整体压缩后嵌入工具，最终 JS 文件必须小于 10 MB。
 
 ```sh
 bun run build

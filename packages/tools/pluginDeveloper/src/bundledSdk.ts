@@ -31,7 +31,7 @@ async function unpack() {
   if (createHash("sha256").update(bytes).digest("hex") !== digest) throw new Error("内置 SDK 的 ZIP 校验失败，请重新安装开发工具");
   const stage = await mkdtemp(join(base, "extract"));
   try {
-    for (const [name, content] of Object.entries(unzipSync(bytes))) {
+    for (const [name, content] of Object.entries(unzipSync(await Bun.zstdDecompress(bytes)))) {
       const output = resolve(stage, name);
       const offset = relative(stage, output);
       if (!offset || offset === ".." || offset.startsWith(`..${sep}`) || isAbsolute(offset)) throw new Error("内置 SDK 文件超出缓存目录");
