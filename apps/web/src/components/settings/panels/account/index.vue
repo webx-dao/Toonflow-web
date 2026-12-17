@@ -83,12 +83,6 @@
           v-model:loading="subAccountsLoading"
           :visible="visible !== false && accountTab === 'subAccounts'"
           :token="accountToken" />
-        <modelCatalog
-          ref="catalog"
-          v-show="accountTab === 'models'"
-          v-model:loading="modelsLoading"
-          :visible="visible !== false && accountTab === 'models'"
-          :token="accountToken" />
       </div>
     </div>
 
@@ -161,7 +155,6 @@ import { refreshToonflowProvider, saveSettings, settings, toonflowProviderError,
 import smsCodeButton from "./smsCodeButton.vue";
 import forgotPasswordDialog from "./forgotPasswordDialog.vue";
 import accountChart from "./accountChart.vue";
-import modelCatalog from "./modelCatalog.vue";
 import taskRecords from "./taskRecords.vue";
 import wallet from "./wallet.vue";
 import subAccounts from "./subAccounts.vue";
@@ -186,20 +179,18 @@ const accountToken = computed(() => {
   return account.value && typeof saved?.token === "string" ? saved.token.trim() : "";
 });
 const accountTab = ref("overview");
-const catalog = ref<InstanceType<typeof modelCatalog>>();
-const modelsLoading = ref(false);
 const records = ref<InstanceType<typeof taskRecords>>();
 const recordsLoading = ref(false);
 const walletPanel = ref<InstanceType<typeof wallet>>();
 const walletLoading = ref(false);
 const subAccountsPanel = ref<InstanceType<typeof subAccounts>>();
 const subAccountsLoading = ref(false);
-const accountOptions = [{ label: "总览", value: "overview" }, { label: "钱包", value: "wallet" }, { label: "任务记录", value: "taskRecords" }, { label: "凭证", value: "subAccounts" }, { label: "模型列表", value: "models" }];
+const accountOptions = [{ label: "总览", value: "overview" }, { label: "钱包", value: "wallet" }, { label: "任务记录", value: "taskRecords" }, { label: "凭证", value: "subAccounts" }];
 const previewData = ref<PreviewData>();
 const usageStatistics = ref<UsageStatistics>();
 const previewLoading = ref(false);
 const usageLoading = ref(false);
-const overviewLoading = computed(() => previewLoading.value || usageLoading.value || toonflowProviderLoading.value || modelsLoading.value || recordsLoading.value || walletLoading.value || subAccountsLoading.value);
+const overviewLoading = computed(() => previewLoading.value || usageLoading.value || toonflowProviderLoading.value || recordsLoading.value || walletLoading.value || subAccountsLoading.value);
 const previewError = ref("");
 const usageError = ref("");
 const overviewError = computed(() => [...new Set([previewError.value, usageError.value, toonflowProviderError.value].filter(Boolean))].join("；"));
@@ -295,7 +286,6 @@ function refreshOverview() {
 function refreshAccount() {
   refreshOverview();
   void refreshToonflowProvider();
-  if (accountTab.value === "models") void catalog.value?.refresh();
   if (accountTab.value === "taskRecords") void records.value?.refresh();
   if (accountTab.value === "wallet") void walletPanel.value?.refresh();
   if (accountTab.value === "subAccounts") void subAccountsPanel.value?.refresh();
