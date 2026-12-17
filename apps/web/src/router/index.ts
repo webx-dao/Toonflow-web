@@ -1,4 +1,4 @@
-import { localAccount } from "@/stores/localAccount";
+import { localAccount, refreshLocalAccount, sessionIssue } from "@/stores/localAccount";
 import { createRouter, createWebHashHistory } from "vue-router";
 import { useHelloStore } from "@/stores/hello";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -22,6 +22,15 @@ const router = createRouter({
     },
     {
       path: "/home",
+      beforeEnter: async (_to, from) => {
+        // 首次进入由启动流程验证，之后从工作区返回时会话可能已失效。
+        if (!localAccount.value || !from.matched.length) return;
+        try { await refreshLocalAccount(); }
+        catch (error) {
+          if (sessionIssue.value) return false;
+          throw error;
+        }
+      },
       component: () => import("@/pages/home/index.vue"),
     },
     {

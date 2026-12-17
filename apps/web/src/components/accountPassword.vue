@@ -26,7 +26,7 @@
 import { ref } from "vue";
 import { ElMessage } from "element-plus";
 import http from "@/lib/http";
-import type { LocalAccount } from "@/stores/localAccount";
+import { endLocalSession, type LocalAccount } from "@/stores/localAccount";
 
 const props = defineProps<{ target?: LocalAccount }>();
 const emit = defineEmits<{ close: [] }>();
@@ -52,7 +52,7 @@ async function submit() {
       url: target ? "/api/localAccounts/resetPassword" : "/api/localAccounts/changePassword",
       data: { newPassword: newPassword.value, ...(target ? { id: target.id } : { currentPassword: currentPassword.value }) },
     });
-    if (!target) return window.location.reload();
+    if (!target) return endLocalSession();
     ElMessage.success("密码已重置");
     emit("close");
   } catch (cause) {

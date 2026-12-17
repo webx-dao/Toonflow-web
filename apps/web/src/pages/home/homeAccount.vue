@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { localAccount } from "@/stores/localAccount";
+import { endLocalSession, localAccount } from "@/stores/localAccount";
 import { computed, defineAsyncComponent, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { IconChartBar, IconDownload, IconKey, IconKeyboard, IconLogout, IconSettings } from "@tabler/icons-vue";
@@ -85,7 +85,7 @@ async function logout() {
   loggingOut.value = true;
   try {
     await http({ method: "POST", url: localAccount.value ? "/api/localAccounts/logout" : "/api/multiTenant/user/logout" });
-    if (localAccount.value) window.location.reload();
+    if (localAccount.value) endLocalSession();
     else openPortal();
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : translate("退出登录失败"));

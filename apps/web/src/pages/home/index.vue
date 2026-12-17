@@ -1,5 +1,5 @@
 <template>
-  <div class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
+  <div v-show="!sessionIssue" class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
         <button class="sidebarBrand" type="button" title="返回官网首页" aria-label="返回官网首页" @click="openPortal">
@@ -60,6 +60,7 @@ import { IconHome, IconFolder } from "@tabler/icons-vue";
 const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
+import { sessionIssue } from "@/stores/localAccount";
 import { canOpenSettings } from "@/stores/settings";
 import { applyTheme, isDark } from "@/lib/appearance";
 import useWorkspaceFiles from "@/lib/workspaceFiles";

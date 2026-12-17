@@ -11,7 +11,7 @@
       <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
       <ffmpegRequired v-if="currentUser?.role !== 'user'" />
       <desktopQuit v-if="actualPlatform.isDesktop" />
-      <el-dialog v-if="localAccount && sessionIssue" :modelValue="true" width="min(440px, 94vw)" alignCenter appendToBody
+      <el-dialog v-if="localAccount && sessionIssue" :modelValue="true" width="min(440px, 94vw)" alignCenter appendToBody modalClass="localSessionMask"
         :title="sessionIssue === 'expired' ? '登录已失效' : '账号或权限已变更'"
         :closeOnClickModal="false" :closeOnPressEscape="false" :showClose="false">
         <template v-if="sessionIssue !== 'expired'">
@@ -175,6 +175,8 @@ onBeforeUnmount(registerAppearance());
 </script>
 
 <style lang="scss">
+.el-overlay.localSessionMask { background: var(--el-bg-color-page); }
+
 html {
   --canvasGridBackground: var(--el-bg-color);
   background-color: var(--el-bg-color);
