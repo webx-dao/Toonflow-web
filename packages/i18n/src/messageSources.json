@@ -3779,13 +3779,15 @@
     "apps/web/src/components/settings/panels/general/ui.vue"
   ],
   "浅色": [
-    "apps/web/src/components/settings/panels/general/ui.vue"
+    "apps/web/src/components/settings/panels/general/ui.vue",
+    "apps/web/src/pages/home/index.vue"
   ],
   "明亮清晰": [
     "apps/web/src/components/settings/panels/general/ui.vue"
   ],
   "深色": [
-    "apps/web/src/components/settings/panels/general/ui.vue"
+    "apps/web/src/components/settings/panels/general/ui.vue",
+    "apps/web/src/pages/home/index.vue"
   ],
   "沉浸创作": [
     "apps/web/src/components/settings/panels/general/ui.vue"
