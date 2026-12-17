@@ -234,7 +234,7 @@ const sourceFile = computed(() => {
   const source = videos.length === 1 ? videos[0] : undefined;
   return source?.dataType === "VIDEO" ? source.value : undefined;
 });
-const sourceUrl = files.useFileUrl(sourceFile, error => showNodeError(error, "原视频读取失败"));
+const sourceUrl = files.useFileUrl(sourceFile, error => showNodeError(error, "原视频读取失败"), undefined, true);
 const sourceDuration = ref(0);
 const sourceAspect = ref(0);
 watch(sourceUrl, () => { sourceDuration.value = 0; sourceAspect.value = 0; }, { flush: "sync" });
@@ -621,7 +621,8 @@ const outputFile = computed(() => outputs.value.video?.dataType === "VIDEO" ? ou
 const previewUrl = files.useFileUrl(
   outputFile,
   (error) => showNodeError(error, "视频读取失败"),
-  previewReady
+  previewReady,
+  true
 );
 type PreviewMode = "clip" | "full" | "result";
 const previewMode = ref<PreviewMode>("result");

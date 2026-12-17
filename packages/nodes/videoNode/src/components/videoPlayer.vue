@@ -8,7 +8,7 @@
       :poster="poster"
       :controls="fullscreen"
       playsinline
-      preload="auto"
+      :preload="poster ? 'metadata' : 'auto'"
       draggable="false"
       :aria-label="label"
       @fullscreenchange="fullscreen = !!video?.matches(':fullscreen')"
@@ -183,7 +183,7 @@ function readPreview(event: Event) {
 }
 
 function mediaError(event: Event) {
-  if (video.value?.currentSrc !== playbackSrc.value) return;
+  if (!playbackSrc.value || video.value?.currentSrc !== new URL(playbackSrc.value, document.baseURI).href) return;
   ready.value = false;
   playing.value = false;
   if ([3, 4].includes(video.value?.error?.code ?? 0)) handleError(event);

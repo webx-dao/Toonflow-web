@@ -2,6 +2,7 @@ import axios from "axios";
 import { actualPlatform } from "./platform";
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { registerApiLanguage } from "@/lib/i18n";
 
 export type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
@@ -59,9 +60,21 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data;
   }
 
+  async function previewKey(path: string, mimeType: string, signal: AbortSignal) {
+    // 仅本机独立模式复用标签页缩略图。每次先经工作区授权和文件版本校验，不保存目录、路径或签名。
+    if (publicWeb.value || currentUser.value || actualPlatform.isRemoteConnection || !crypto.subtle ||
+        !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return;
+    const directory = getDirectory();
+    const { headers } = await client.head("/read", { params: { directory, path }, signal });
+    if (!headers.etag) return;
+    const data = new TextEncoder().encode(JSON.stringify([directory, path, mimeType, headers.etag]));
+    const hash = await crypto.subtle.digest("SHA-256", data);
+    return btoa(String.fromCharCode(...new Uint8Array(hash)));
+  }
+
   function acquireUrl(path: string, mimeType?: string, stream = false) {
     const directory = getDirectory();
-    // 视频缩略图只取首帧，允许浏览器按 Range 读取，不占用整段视频的 Blob 缓存。
+    // 播放和取首帧允许浏览器按 Range 读取，不占用整段视频的 Blob 缓存。
     const linked = (stream || linkedMedia) && /^(video|audio)\//.test(mimeType ?? "");
     const key = JSON.stringify([directory, path, mimeType, linked]);
     let entry = fileUrls.get(key);
@@ -170,5 +183,5 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
   }
 
   // ACT: 当前目录逐次读取；跨 await 或防抖的操作传入目录字符串，固定本次目标。
-  return { list, read, importImage, cloneProject, exportZip, acquireUrl, readText, readJson, readTextSnapshot, writeTextSnapshot, write, writeJson, rename, copy, reveal, remove, mkdir };
+  return { list, read, importImage, cloneProject, exportZip, acquireUrl, previewKey, readText, readJson, readTextSnapshot, writeTextSnapshot, write, writeJson, rename, copy, reveal, remove, mkdir };
 }

@@ -394,7 +394,7 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
     nextCanvas.flow = { nodes: data.nodes, edges: data.edges, viewport: data.viewport };
   }
   const { nodes, edges, viewport } = nextCanvas.flow;
-  const batchSize = viewport.zoom < 0.2 ? 96 : 32;
+  const batchSize = viewport.zoom < 0.2 ? 192 : 32;
   const largeCanvas = nodes.length > 128;
   if (largeCanvas) {
     const types = new Set<string>();

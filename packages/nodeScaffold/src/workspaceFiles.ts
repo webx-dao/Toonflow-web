@@ -6,6 +6,7 @@ export interface WorkspaceFiles {
   list(path?: string): Promise<{ directory: string; entries: { name: string; path: string; type: "file" | "directory" }[] }>;
   read(path: string): Promise<ArrayBuffer>;
   acquireUrl?(path: string, mimeType: string, stream?: boolean): { url: Promise<string>; release(): void };
+  previewKey?(path: string, mimeType: string, signal: AbortSignal): Promise<string | undefined>;
   readText(path: string, maxBytes?: number, signal?: AbortSignal): Promise<string>;
   readTextSnapshot(path: string): Promise<{ text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" }>;
   writeTextSnapshot(path: string, text: string, snapshot: { revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" }): Promise<string>;
@@ -63,7 +64,7 @@ export function useNodeFiles() {
     });
   }
 
-  function useFileUrl(file: MaybeRefOrGetter<NodeMediaValue | undefined>, onError: (error: unknown) => void, previewReady = useNodePreviewReady()) {
+  function useFileUrl(file: MaybeRefOrGetter<NodeMediaValue | undefined>, onError: (error: unknown) => void, previewReady = useNodePreviewReady(), stream = false) {
     const fileUrl = ref("");
     watch([() => toValue(file), previewReady], async ([value, ready], _previous, onCleanup) => {
       let cancelled = false;
@@ -78,7 +79,7 @@ export function useNodeFiles() {
       if (!value || !ready) return;
       try {
         const files = getWorkspaceFiles();
-        shared = files.acquireUrl?.(value.url, value.mimeType);
+        shared = files.acquireUrl?.(value.url, value.mimeType, stream);
         if (shared) {
           const sharedUrl = await shared.url;
           if (!cancelled) fileUrl.value = sharedUrl;

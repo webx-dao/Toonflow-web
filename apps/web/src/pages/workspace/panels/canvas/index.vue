@@ -267,6 +267,9 @@ const edgeDisconnect = ref<{ id: string; x: number; y: number }>();
 const flow = useVueFlow(props.runtimeKey);
 const overview = computed(() => flow.viewport.value.zoom < 0.2);
 provide("deferNodePreviews", computed(() => overview.value && flow.nodes.value.length > 128));
+let draggingNodes = false;
+let previewsResumeAt = 0;
+provide("pauseNodePreviews", () => !canvasId.value || draggingNodes || flow.userSelectionActive.value || performance.now() < previewsResumeAt);
 provide(canvasChildrenKey, computed(() => indexChildren(flow.getNodes.value)));
 // 仅显式选择从 useNode 读取状态的插件可以跳过逐帧更新的坐标、尺寸和事件对象。
 function usesFlowProps(component: NodeTypesObject[string] | undefined) {
@@ -311,10 +314,45 @@ function updateCanvasEdges(changes: EdgeChange[]) {
 
 let dragFrame: number | undefined;
 let pendingPositions: NodePositionChange[] | undefined;
+let dragPreview: { elements: HTMLElement[]; toolbar: HTMLElement | null } | undefined;
+
+// 总览中无连线、无父子关系的多选可整体平移。复制、分组、吸附或位移不一致时沿用逐帧模型更新。
+function prepareDragPreview(nodes: GraphNode[]) {
+  const root = canvasElement.value;
+  if (!root || !overview.value || nodes.length < 16 || !flow.nodesSelectionActive.value || !CSS.supports("translate", "1px")) return;
+  if (nodes.some(node => node.parentNode || node.isParent || node.expandParent || flow.connectionLookup.value.get(node.id)?.size)) return;
+  const ids = new Set(nodes.map(node => node.id));
+  const elements = Array.from(root.querySelectorAll<HTMLElement>(".vue-flow__node.selected"));
+  if (elements.length !== ids.size || elements.some(element => !ids.has(element.dataset.id!) || element.style.translate)) return;
+  const rect = root.querySelector<HTMLElement>(".vue-flow__nodesselection-rect");
+  if (!rect) return;
+  elements.push(rect);
+  return { elements, toolbar: root.querySelector<HTMLElement>(".selectionToolbar") };
+}
+
+function renderDragPositions() {
+  dragFrame = undefined;
+  const changes = pendingPositions;
+  if (!dragPreview || !changes?.length) return flushDragPositions();
+  const { from, position } = changes[0];
+  const x = position.x - from.x;
+  const y = position.y - from.y;
+  if (changes.some(change => Math.abs(change.position.x - change.from.x - x) > 0.001 ||
+      Math.abs(change.position.y - change.from.y - y) > 0.001)) return flushDragPositions();
+  const offset = `${x}px ${y}px`;
+  for (const element of dragPreview.elements) element.style.translate = offset;
+  const zoom = flow.viewport.value.zoom;
+  if (dragPreview.toolbar) dragPreview.toolbar.style.translate = `${x * zoom}px ${y * zoom}px`;
+}
 
 function flushDragPositions() {
   if (dragFrame !== undefined) cancelAnimationFrame(dragFrame);
   dragFrame = undefined;
+  if (dragPreview) {
+    for (const element of dragPreview.elements) element.style.translate = "";
+    if (dragPreview.toolbar) dragPreview.toolbar.style.translate = "";
+    dragPreview = undefined;
+  }
   const changes = pendingPositions;
   pendingPositions = undefined;
   if (changes) applyCanvasNodes(changes);
@@ -326,7 +364,7 @@ function updateCanvasNodes(changes: NodeChange[]) {
   // 拖动复制同步读取并复原原节点位置，仍逐次处理。
   if (!dragCopy && changes.length >= 16 && changes.every((change): change is NodePositionChange => change.type === "position" && change.dragging === true)) {
     pendingPositions = changes;
-    dragFrame ??= requestAnimationFrame(flushDragPositions);
+    dragFrame ??= requestAnimationFrame(renderDragPositions);
     return;
   }
   if (pendingPositions) flushDragPositions();
@@ -369,16 +407,19 @@ onScopeDispose(anonymousData.observeCanvas(() => props.active && canvasId.value
   : undefined));
 let dragCopy: ReturnType<InstanceType<typeof selectionToolbar>["startDragCopy"]>;
 flow.onNodeDragStart(({ event, nodes }) => {
+  draggingNodes = true;
   dragCopy = undefined;
   if (!props.active || props.settingsVisible) return;
   const shortcuts = generalSettings.value.canvasShortcuts;
   const withEdges = shortcutPressed(event, shortcuts.duplicateOnDrag, pressedCodes);
   if (withEdges || shortcutPressed(event, shortcuts.copyOnDrag, pressedCodes)) {
     dragCopy = selectionToolbarRef.value?.startDragCopy(nodes.filter(mediaResults.isPersistent), withEdges);
-  }
+  } else dragPreview = prepareDragPreview(nodes);
 });
 flow.onNodeDrag(() => dragCopy?.update());
 flow.onNodeDragStop(({ nodes }) => {
+  draggingNodes = false;
+  flushDragPositions();
   const copy = dragCopy;
   dragCopy = undefined;
   if (copy) copy.finish();
@@ -1032,6 +1073,7 @@ onScopeDispose(() => elementSaveWatchers.forEach((stop) => stop()));
 const movingSelectionViewport = ref(false);
 const resumeEdgeAnimations = debounce(() => { movingSelectionViewport.value = false; }, 150);
 watch(() => [viewport.value.x, viewport.value.y, viewport.value.zoom], () => {
+  previewsResumeAt = performance.now() + 120;
   scheduleCanvasSave();
   if (flow.getSelectedNodes.value.length > 1) {
     movingSelectionViewport.value = true;

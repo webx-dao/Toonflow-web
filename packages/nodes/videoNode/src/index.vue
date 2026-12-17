@@ -126,7 +126,8 @@ const outputFile = computed(() => outputs.value.video?.dataType === "VIDEO" ? ou
 const previewUrl = files.useFileUrl(
   () => outputFile.value ?? preview.value,
   (error) => showError(error, "视频读取失败"),
-  previewReady
+  previewReady,
+  true
 );
 
 nodeEvent.on("save", (reason) => {
