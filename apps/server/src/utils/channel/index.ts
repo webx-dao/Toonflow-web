@@ -1,7 +1,7 @@
-import { Toonflow } from "./toonflow";
+import { 元镜视界 } from "./toonflow";
 import type { Channel } from "./types";
 
-const channels = new Map<string, Channel>([["toonflow", new Toonflow()]]);
+const channels = new Map<string, Channel>([["toonflow", new 元镜视界()]]);
 
 export function getChannel(): Channel {
   const source = channels.get(process.env.TOONFLOW_CHANNEL?.trim() || "toonflow");

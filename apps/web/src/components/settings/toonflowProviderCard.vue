@@ -6,7 +6,7 @@
       </div>
       <div class="providerInfo">
         <div class="providerHeading">
-          <el-text class="providerName" tag="strong">Toonflow</el-text>
+          <el-text class="providerName" tag="strong">元镜视界</el-text>
           <div class="providerBadges">
             <el-tag size="small" type="success" effect="dark">官方</el-tag>
           </div>
@@ -33,7 +33,7 @@
     v-model="catalogVisible"
     class="toonflowCatalogDialog"
     :class="{ catalogReady: !!toonflowAccountToken }"
-    title="Toonflow"
+    title="元镜视界"
     :width="toonflowAccountToken ? 'min(1040px, calc(100vw - 32px))' : 'min(520px, calc(100vw - 32px))'"
     alignCenter
     appendToBody
@@ -42,12 +42,12 @@
       <div class="catalogHeading">
         <img class="catalogLogo" :src="logoUrl" alt="" />
         <div class="catalogTitle">
-          <h2 :id="titleId">Toonflow</h2>
+          <h2 :id="titleId">元镜视界</h2>
           <span>{{ scope === "text" ? "文本模型" : "媒体模型" }}</span>
         </div>
       </div>
     </template>
-    <el-alert v-if="!toonflowAccountToken" title="请先在账号与余额中登录 Toonflow 账号" type="info" :closable="false" showIcon />
+    <el-alert v-if="!toonflowAccountToken" title="请先在账号与余额中登录 元镜视界 账号" type="info" :closable="false" showIcon />
     <modelCatalog
       v-else-if="catalogVisible"
       class="dialogCatalog"
@@ -62,8 +62,9 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from "vue";
 import { IconCircleCheck, IconCreditCard, IconExternalLink, IconEye } from "@tabler/icons-vue";
-import logoUrl from "@toonflow/assets/logo.svg";
 import { toonflowAccountToken } from "@/stores/settings";
+
+const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 
 const props = defineProps<{ scope: "text" | "media"; provider?: { models: unknown[]; loadError?: string } }>();
 const modelCatalog = defineAsyncComponent(() => import("./panels/account/modelCatalog.vue"));
@@ -90,17 +91,13 @@ const providerLoaded = computed(() => !!toonflowAccountToken.value && !!props.pr
     .providerMark {
       display: grid;
       place-items: center;
-      flex: 0 0 60px;
-      height: 60px;
-      border-radius: var(--ui-radius-large);
-      background: color-mix(in srgb, var(--el-color-primary) 18%, var(--el-bg-color-overlay));
+      flex: 0 0 auto;
+      height: 36px;
 
       .providerLogo {
-        width: 42px;
-        height: 42px;
+        width: 108px;
+        height: 28px;
         object-fit: contain;
-
-        .dark & { filter: invert(1); }
       }
     }
 
@@ -197,10 +194,9 @@ const providerLoaded = computed(() => !!toonflowAccountToken.value && !!props.pr
       min-height: 0;
 
       .providerMark {
-        flex-basis: 48px;
-        height: 48px;
+        height: 32px;
 
-        .providerLogo { width: 34px; height: 34px; }
+        .providerLogo { width: 96px; height: 26px; }
       }
 
       .providerInfo {
@@ -241,11 +237,9 @@ const providerLoaded = computed(() => !!toonflowAccountToken.value && !!props.pr
     gap: 12px;
 
     .catalogLogo {
-      width: 40px;
-      height: 40px;
+      width: 108px;
+      height: 28px;
       object-fit: contain;
-
-      .dark & { filter: invert(1); }
     }
 
     .catalogTitle {

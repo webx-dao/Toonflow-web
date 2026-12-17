@@ -2,9 +2,9 @@
   <div class="accountPanel">
     <div v-if="account" class="overview" :aria-busy="overviewLoading">
       <section class="profileCard" aria-label="当前账户">
-        <div class="profileIcon"><img :src="logoUrl" alt="Toonflow" /></div>
+        <div class="profileIcon"><img :src="logoUrl" alt="元镜视界" /></div>
         <div class="profileInfo">
-          <h3>{{ account.nickname || "Toonflow 账号" }}</h3>
+          <h3>{{ account.nickname || "元镜视界账号" }}</h3>
           <p v-if="account.contact">{{ account.contact }}</p>
         </div>
         <div class="profileActions">
@@ -95,10 +95,10 @@
     <section v-else class="authSection" aria-label="登录与注册">
       <div class="authContent">
         <header class="authHeader">
-          <div class="authLogo"><img :src="logoUrl" alt="Toonflow" /></div>
+          <div class="authLogo"><img :src="logoUrl" alt="元镜视界" /></div>
           <div class="authInfo">
-            <h3>Toonflow</h3>
-            <p>登录后直接使用 Toonflow</p>
+            <h3>元镜视界</h3>
+            <p>登录后直接使用元镜视界</p>
           </div>
           <el-segmented v-model="authTab" class="authTabs" :options="authOptions" :disabled="submitting" block aria-label="登录或注册" />
         </header>
@@ -155,7 +155,6 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { translate } from "@toonflow/i18n/vue";
 import { IconChartBar, IconCreditCard, IconExternalLink, IconGift, IconLogout, IconRefresh, IconWallet } from "@tabler/icons-vue";
-import logoUrl from "@toonflow/assets/logo.svg";
 import type { Captcha, Login, PreviewData, UsageStatistics } from "@toonflow/server/channel";
 import http from "@/lib/http";
 import { refreshToonflowProvider, saveSettings, settings, toonflowProviderError, toonflowProviderLoading } from "@/stores/settings";
@@ -166,6 +165,8 @@ import modelCatalog from "./modelCatalog.vue";
 import taskRecords from "./taskRecords.vue";
 import wallet from "./wallet.vue";
 import subAccounts from "./subAccounts.vue";
+
+const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 
 type AccountData = {
   nickname: string;
@@ -459,17 +460,13 @@ onBeforeUnmount(() => {
         display: grid;
         place-items: center;
         flex-shrink: 0;
-        width: 48px;
-        height: 48px;
-        border-radius: var(--ui-radius);
-        background: var(--el-fill-color-light);
+        width: 108px;
+        height: 28px;
 
         img {
-          width: 34px;
-          height: 34px;
+          width: 108px;
+          height: 28px;
           object-fit: contain;
-
-          .dark & { filter: invert(1); }
         }
       }
 
@@ -590,17 +587,13 @@ onBeforeUnmount(() => {
           display: grid;
           place-items: center;
           flex-shrink: 0;
-          width: 44px;
-          height: 44px;
-          border-radius: var(--ui-radius);
-          background: var(--el-fill-color-light);
+          width: 108px;
+          height: 28px;
 
           img {
-            width: 32px;
-            height: 32px;
+            width: 108px;
+            height: 28px;
             object-fit: contain;
-
-            .dark & { filter: invert(1); }
           }
         }
 
