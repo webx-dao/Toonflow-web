@@ -40,7 +40,7 @@
       <div id="formError" class="error" role="alert">{{ passwordMismatch ? "两次输入的密码不一致，请重新确认" : error }}</div>
       <button class="submit" type="submit" :disabled="busy || !challenge">{{ busy ? "请稍候…" : registering ? "注册并进入创作台" : "登录" }}</button>
       <button v-if="resume" class="switch" type="button" :disabled="busy" @click="leavePage">放弃未保存的修改，返回登录页</button>
-      <button v-if="!resume" class="switch" type="button" :disabled="busy || refreshing" @click="toggle">{{ registering ? "已有账号，去登录" : "没有账号？注册本机账号" }}</button>
+      <button v-if="!resume && registrationEnabled" class="switch" type="button" :disabled="busy || refreshing" @click="toggle">{{ registering ? "已有账号，去登录" : "没有账号？注册本机账号" }}</button>
     </form>
   </main>
 </template>
@@ -51,7 +51,7 @@ import { IconEye, IconEyeOff } from "@tabler/icons-vue";
 import http from "@/lib/http";
 import { localAccount, acceptLocalAccount, type LocalAccount } from "@/stores/localAccount";
 
-const props = defineProps<{ resume?: boolean }>();
+const props = defineProps<{ resume?: boolean; registrationEnabled?: boolean }>();
 const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 const registering = ref(false);
 const userName = ref(props.resume ? localAccount.value?.userName ?? "" : "");

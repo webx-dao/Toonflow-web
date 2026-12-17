@@ -6,6 +6,11 @@ Windows 启动脚本、`deployLocal.ps1`、`bun run dev` 和 `bun run start:serv
 
 开发模式默认由 3200 端口的 Vite 代理到 3300 端口的后端，`bun run start:server` 默认使用 3000 端口。切换启动方式前请先停止使用同一数据目录的旧实例。
 
+本机账号模式允许通过 [toon.cdcdx.com](https://toon.cdcdx.com/#/home) 访问创作台。可信域名由 `apps/server/src/lib/localDeployment.ts` 的 `trustedProxyHosts` 精确匹配，开发服务器复用同一名单。其他子域名不会自动获得访问权限。
+
+- 反向代理在外部提供 HTTPS，将页面和 `/api/` 统一转发到本机服务。当前 Windows 部署的上游为 `http://127.0.0.1:3200`。代理仅接受指定域名，保留原始 `Host`、`Origin`、`Referer` 和 Cookie，不改写为本机地址，不缓存账号和项目接口。
+- 域名端使用已有账号和验证码登录，账号注册保留在本机。会话查询以 `registrationEnabled` 表示当前入口能否注册。域名端会话 Cookie 使用 `Secure` 和 `HttpOnly`，与本机地址的登录状态分开。代理不授予本机目录选择、插件安装等本机权限。
+
 每个账号只能访问自己的项目、画布、对话和素材。超级管理员同样受此限制。模型配置仍然共享，超级管理员维护供应商和密钥，普通用户通过模型列表选用。普通用户从首页账号菜单打开“画布快捷键”，超级管理员从“设置 → 通用设置”打开。快捷键按账号保存。
 
 升级前应先保存项目、停止服务并备份数据目录。首次启动时，原工作区 `data/workspaces`、素材库 `data/assets` 和原项目列表归首位注册者。现有文件原地保留，旧版没有注册时间，首次登记按 SQLite 账号插入顺序确定首位注册者，随后固定归属。其他账号分别使用 `data/localUsers/<账号 ID>/workspaces` 和 `data/localUsers/<账号 ID>/assets`。角色变更不转移项目。

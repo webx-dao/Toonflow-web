@@ -6,7 +6,10 @@ export default Router().get("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (u.localAccounts.enabled()) {
     u.mcpControl.assertAppRequest(req);
-    return res.json(success({ enabled: false, publicWeb: false, host: false, localAccount: u.localAccounts.current() ?? null }));
+    return res.json(success({
+      enabled: false, publicWeb: false, host: false, registrationEnabled: !res.locals.localProxyOrigin,
+      localAccount: u.localAccounts.current() ?? null,
+    }));
   }
   res.json(success(await u.multiTenant.userSession(req)));
 });

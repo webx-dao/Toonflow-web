@@ -10,6 +10,7 @@ import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
 import { appVersion } from "../../appVersion.ts";
 import postcssConfig from "../../postcss.config.ts";
 import { i18nPlugin } from "@toonflow/i18n/vite";
+import { trustedProxyHosts } from "@toonflow/server/localDeployment";
 
 const serverOrigin = `http://127.0.0.1:${process.env.TOONFLOW_SERVER_PORT || 3000}`;
 
@@ -25,8 +26,7 @@ export default defineConfig(({ command }) => ({
     "import.meta.env.appVersion": JSON.stringify(appVersion),
   },
   server: {
-    // 经 Cloudflare 隧道/域名访问时必须放行，否则 Vite 直接 403 Blocked request
-    allowedHosts: ["toon.cdcdx.com", ".cdcdx.com", "localhost", "127.0.0.1"],
+    allowedHosts: ["localhost", "127.0.0.1", ...trustedProxyHosts],
     proxy: {
       "/mcp": { target: serverOrigin, changeOrigin: false },
       "/a2a": { target: serverOrigin, changeOrigin: false },

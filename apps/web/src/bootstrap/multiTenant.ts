@@ -25,7 +25,8 @@ export async function initializeMultiTenant(): Promise<{ session: UserSession; a
     const recheck = () => window.location.reload();
     window.addEventListener("hashchange", recheck);
     const { default: localLogin } = await import("@/pages/localLogin.vue");
-    app = createApp(localLogin);
+    // 旧版本机服务未返回注册开关，前后端分步更新时保留原登录页入口。
+    app = createApp(localLogin, { registrationEnabled: session.registrationEnabled !== false });
     app.onUnmount(() => window.removeEventListener("hashchange", recheck));
   } else if (session.publicWeb && !session.user) {
     const [{ default: userWeb }, { default: authBackdrop }] = await Promise.all([

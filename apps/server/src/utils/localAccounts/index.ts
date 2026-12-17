@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { lstat, readdir, realpath } from "@toonflow/file";
 import type { Request, Response, NextFunction } from "express";
 import { adminAccountSchema, openLocalAccounts, passwordSchema } from "@toonflow/multi-tenant-auth";
-import { localDeployment } from "@/lib/localDeployment";
+import { localDeployment, trustedProxyHosts } from "@/lib/localDeployment";
 import conf from "@/utils/conf";
 import { isEnabled } from "@/utils/multiTenant/mode";
 import { assertAppRequest, getAppOrigin } from "@/utils/mcp/control";
@@ -133,7 +133,7 @@ export function authenticate(req: Request, res: Response, register: boolean) {
     }
     const token = randomBytes(32).toString("hex");
     db.startSession(account.id, digest(token), Date.now() + sessionAge, sessionKey(req));
-    res.cookie(cookieName(req), token, { httpOnly: true, sameSite: "strict", secure: req.secure, path: "/api", maxAge: sessionAge });
+    res.cookie(cookieName(req), token, { httpOnly: true, sameSite: "strict", secure: req.secure || !!res.locals.localProxyOrigin, path: "/api", maxAge: sessionAge });
     return account;
   });
 }
@@ -168,7 +168,7 @@ export function logout(req: Request, res: Response) {
 }
 
 export function clearSessionCookie(req: Request, res: Response) {
-  res.clearCookie(cookieName(req), { path: "/api" });
+  res.clearCookie(cookieName(req), { path: "/api", secure: req.secure || !!res.locals.localProxyOrigin });
 }
 
 export function admin() {
@@ -181,14 +181,24 @@ export function admin() {
 
 export function access(req: Request, res: Response, next: NextFunction) {
   const path = accessPath(req);
+  const localHost = ["127.0.0.1", "localhost", "[::1]"].includes(req.hostname?.toLowerCase());
+  if (localHost && !path) return next();
+  const accountsEnabled = enabled();
+  if (accountsEnabled && !localHost) {
+    // 代理保留原始 Host。域名只开放创作 Web，不赋予本机设备权限，也不信任转发头提供的身份。
+    const host = req.get("host")?.toLowerCase().replace(/:443$/, "");
+    if (!host || !trustedProxyHosts.includes(host)) fail("该域名不在可信访问名单中", 403);
+    if (path && !path.startsWith("/api/")) fail("该服务仅限本机访问", 403);
+    res.locals.localProxyOrigin = `https://${host}`;
+    if (path === "/api/localaccounts/register") fail("请在服务器本机注册账号", 403);
+  }
   if (!path?.startsWith("/api/")) return next();
-  if (path.startsWith("/api/localaccounts/") && !enabled()) fail("本机账号未启用", 404);
+  if (path.startsWith("/api/localaccounts/") && !accountsEnabled) fail("本机账号未启用", 404);
   if (!localDeployment) return next();
   if (/^\/api\/(channel|providers\/(account|builtin)|multitenant\/(providers\/builtin|models\/cloud))(\/|$)/.test(path)) {
     fail("本机部署已关闭云端服务", 410);
   }
-  if (!enabled()) return next();
-  if (!["127.0.0.1", "localhost", "[::1]"].includes(req.hostname)) fail("只允许本机访问", 403);
+  if (!accountsEnabled) return next();
   if (path.startsWith("/api/localaccounts/")) {
     assertAppRequest(req);
     res.set("Cache-Control", "no-store");
