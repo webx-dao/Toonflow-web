@@ -276,6 +276,7 @@ async function executeMedia(
 ): Promise<GeneratedMedia[]> {
   signal?.throwIfAborted();
   if (!request.prompt.trim()) invalid("请输入生成提示词");
+  const usage = { kind: mediaType, providerId: request.providerId, modelId: request.modelId };
   const modelRouteCipher = task?.modelRouteCipher;
   const directory = await realpath(cwd);
   const outputDirectory = request.outputDirectory ?? "assets/generated";
@@ -306,7 +307,7 @@ async function executeMedia(
     if (!modelRouteCipher) finish = beginGeneration(provider);
     // 恢复只使用已保存的凭据，不重新读取参考文件、预处理或提交生成。
     const resume = () => provider.resumeTask!(checkpoint.providerData!);
-    return meterMedia(directory, task!.taskId, resume, true);
+    return meterMedia(directory, task!.taskId, usage, resume, true);
   };
   const written: string[] = [];
   const result: GeneratedMedia[] = [];
@@ -326,7 +327,7 @@ async function executeMedia(
       const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, readReference, signal);
       signal?.throwIfAborted();
       requireGenerationMode(task);
-      assets = await meterMedia(directory, task?.taskId, () => {
+      assets = await meterMedia(directory, task?.taskId, usage, () => {
         if (!modelRouteCipher) finish = beginGeneration(provider);
         markSubmitted();
         if (type === "audio") return provider.generateAudio!(parameters as AudioRequest);

@@ -115,11 +115,11 @@ export async function runProviderSource(
     const model = provider.models.find(model => model.id === request.model);
     if (!model) throw new Error("模型已变更，请重新选择模型");
     const method = model.type === "image" ? provider.generateImage : model.type === "video" ? provider.generateVideo : model.type === "audio" ? provider.generateAudio : undefined;
-    if (!method) throw new Error("供应商没有实现此模型的媒体生成方法");
+    if (!method || model.type === "text") throw new Error("供应商没有实现此模型的媒体生成方法");
     const prompt = request[model.type === "audio" ? "text" : "prompt"];
     if (typeof prompt !== "string" || !prompt.trim()) throw new Error("请输入提示词");
     const generate = () => method.call(provider, request as unknown as ImageRequest & VideoRequest & AudioRequest);
-    const assets = await meterMedia("", undefined, generate);
+    const assets = await meterMedia("", undefined, { kind: model.type, providerId: provider.id, modelId: model.id }, generate);
     signal.throwIfAborted();
     if (!Array.isArray(assets) || !assets.length) throw new Error("供应商未返回媒体数组");
     let size = 0;

@@ -206,7 +206,7 @@ export function streamAi(
     contextWindow: configuredModel.contextWindow,
     maxTokens: configuredModel.maxOutputTokens,
   };
-  const usageTracker = createBillingUsageTracker(provider.protocol);
+  const usageTracker = createBillingUsageTracker(provider.protocol, configured.publicProviderId, configured.publicModelId);
   const files = createFileTransport({ ...provider, apiUrl: baseUrl }, {
     signal, ...(configured.route || localDeployment ? { fetch: usageTracker.fetch(globalThis.fetch) } : {}),
   });

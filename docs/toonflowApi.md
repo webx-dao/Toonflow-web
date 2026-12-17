@@ -24,6 +24,7 @@
 | 本人修改密码 | POST `/api/localAccounts/changePassword` | 提交 `currentPassword`、`newPassword`。新密码长度为 8 至 128 位，须与旧密码不同 |
 | 重置其他用户密码 | POST `/api/localAccounts/resetPassword` | 仅限超级管理员，提交目标用户 `id`、`newPassword`。自己的密码须走本人改密流程 |
 | 本人用量 | GET `/api/localAccounts/profile` | 返回两类已用量、累计上限、未计量次数 |
+| 消耗明细及统计 | GET `/api/localAccounts/usage` | 普通用户仅限本人。超管可查询全部用户或按 `accountId` 指定一个用户 |
 | 用户列表 | GET `/api/localAccounts/list` | 仅限超级管理员 |
 | 管理用户 | PUT `/api/localAccounts/update` | 仅限超级管理员，提交用户 `id` 和要变更的字段。授予或取消其他用户的超管权限用 `admin: true` 或 `admin: false`，停用或恢复其他用户用 `disabled: true/false`。不能取消自己的超管权限或停用自己。文字额度 `textLimit` 和媒体额度 `videoLimit` 均为非负整数 |
 
@@ -34,6 +35,19 @@
 `GET /api/settings/get` 的 `stores` 属于当前账号，响应头 `X-Toonflow-Settings-Revision` 返回个人版本号。`PUT /api/settings/save` 携带 `expectedLocalAccount`（含 `id` 和 `admin`）、`expectedRevision` 和 `settings`。仅保存个人数据时提交 `workspaceOnly: true` 和完整的 `settings.stores`，不改共享模型配置。版本冲突返回 HTTP 409，请先保留未保存的修改再刷新。
 
 前端通过同源请求及 `x-toonflow-workspace: 1` 访问账号接口，使用 HttpOnly 会话 Cookie。从首页左下角账号菜单可修改密码或退出。普通用户在“我的用量”查看自己的统计，超级管理员在“设置 → 账号”查看用量和管理用户。切换账号或权限后需要刷新页面重新读取对应范围的设置。登录过期时可在原页面重新登录原账号，检查保存状态后再手动重试失败操作。
+
+在上述两个入口点击“消耗明细”可按日期、模型和生成类型组合筛选。超管也可在用户管理中点击“查看明细”。`GET /api/localAccounts/usage` 的查询参数均可省略。
+
+| 参数 | 含义 |
+| --- | --- |
+| `accountId` | 账号 UUID。省略时超管查询全部，普通用户查询本人。普通用户指定其他账号返回 403 |
+| `start`、`end` | 结算时间的 Unix 毫秒时间戳，含开始、不含结束。页面选择的结束日期包含全天 |
+| `providerId`、`modelId` | 分别按供应商和模型 ID 精确筛选，同名模型按供应商区分 |
+| `kind` | `text` 文字、`image` 图片、`video` 视频、`audio` 音频 |
+| `view` | 默认 `detail` 按结算时间倒序。可选 `day` 按本机自然日、`model` 按供应商和模型、`kind` 按生成类型汇总 |
+| `page` | 页码从 1 开始，每页 20 条 |
+
+响应的 `data` 包括当前账号范围的可选模型 `models`、筛选结果的全量汇总 `summary`、当页 `rows`、总行数 `total` 和每页条数 `pageSize`。汇总中 `requests` 为全部结算次数，`tokens` 为已计量 token 合计，`unknown` 为其中未计量次数。明细行包含用户名、结算时间 `occurredAt`、供应商、模型、生成类型和用量。用量 `null` 表示未计量，数值 0 表示供应商明确返回 0。汇总行以 `label` 表示日期、模型 ID 或类型，按模型汇总时同时返回 `providerId`。明细自本次升级后开始记录，不追溯旧累计值。
 
 文字 token 独立累计。图片、视频和音频生成共用媒体 token 额度，包括供应商调试中的生成。为兼容已有账号，媒体已用量、上限和未计量次数继续使用 `videoUsed`、`videoLimit`、`videoUnknown`，原视频记录直接沿用。升级前的图片和音频请求不追溯计量。
 

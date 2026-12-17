@@ -169,7 +169,7 @@ async function readWireUsage(response: FetchResponse, protocol: string, signal?:
   }
 }
 
-export function createBillingUsageTracker(protocol: string) {
+export function createBillingUsageTracker(protocol: string, providerId: string, modelId: string) {
   let submitted = false;
   let rejected = false;
   const observations: Promise<TextBillingUsage | undefined>[] = [];
@@ -183,7 +183,7 @@ export function createBillingUsageTracker(protocol: string) {
         if (method !== "POST" || !path.endsWith(endpoint)) return request(input, init);
         submitted = true;
         rejected = false;
-        const meter = beginText();
+        const meter = beginText(providerId, modelId);
         let response;
         try { response = await request(input, init); }
         catch (cause) { meter?.release(); throw cause; }

@@ -91,7 +91,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
     void (async () => {
       let partial: AssistantMessage | undefined;
       let hasOutput = false;
-      const usageTracker = createBillingUsageTracker(model.api);
+      const usageTracker = createBillingUsageTracker(model.api, model.provider, model.id);
       const failure = (): ModelOutcome => !usageTracker.submitted() ? { kind: "notSubmitted" }
         : usageTracker.rejected() ? { kind: "rejected", delivered: hasOutput } : { kind: "unknown" };
       const publishMessage = (message: AssistantMessage, usageKnown = false) => configured?.execution

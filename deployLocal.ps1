@@ -2,7 +2,7 @@
   [ValidateSet("deploy", "start", "status", "stop", "restart")]
   [string]$action = "deploy",
   [ValidateRange(1, 65535)]
-  [int]$port = 3000
+  [int]$port = 3200
 )
 
 $ErrorActionPreference = "Stop"

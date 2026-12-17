@@ -23,11 +23,11 @@ function begin(id: string, kind: "text" | "media") {
   };
 }
 
-export function beginText() {
+export function beginText(providerId: string, modelId: string) {
   const user = current();
   if (!user) return;
   const release = begin(user.id, "text");
-  return { release, record: (tokens?: number) => accounts().recordText(user.id, tokens) };
+  return { release, record: (tokens?: number) => accounts().recordText(user.id, providerId, modelId, tokens) };
 }
 
 function count(value: unknown) {
@@ -57,7 +57,13 @@ export function observeMediaUsage(value: unknown) {
   }
 }
 
-export async function meterMedia<T extends unknown[]>(cwd: string, taskId: string | undefined, execute: () => Promise<T>, resume = false) {
+export async function meterMedia<T extends unknown[]>(
+  cwd: string,
+  taskId: string | undefined,
+  source: { kind: "image" | "video" | "audio"; providerId: string; modelId: string },
+  execute: () => Promise<T>,
+  resume = false,
+) {
   const user = current();
   if (!user) return execute();
   const db = accounts();
@@ -76,7 +82,7 @@ export async function meterMedia<T extends unknown[]>(cwd: string, taskId: strin
       observeMediaUsage(assets);
       return assets;
     });
-    if (Array.isArray(result) && result.length) db.finishMedia(task, context.tokens);
+    if (Array.isArray(result) && result.length) db.finishMedia(task, source, context.tokens);
     return result;
   } finally { release?.(); }
 }

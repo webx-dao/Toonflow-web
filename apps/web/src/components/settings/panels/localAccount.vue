@@ -2,7 +2,10 @@
   <section v-if="localAccount" class="accountPanel">
     <header>
       <div><strong>{{ localAccount.userName }}</strong> · {{ localAccount.admin ? "超级管理员" : "普通用户" }}</div>
-      <el-button size="small" :loading="loading" :disabled="!!saving" @click="load">刷新用量</el-button>
+      <div>
+        <el-button size="small" type="primary" plain @click="detailAccount = ''">消耗明细</el-button>
+        <el-button size="small" :loading="loading" :disabled="!!saving" @click="load">刷新用量</el-button>
+      </div>
     </header>
     <div class="metrics">
       <div v-for="kind in kinds" :key="kind.key" class="metric">
@@ -23,6 +26,7 @@
           <div class="actions">
             <el-tag v-if="user.disabled" type="danger">已停用</el-tag>
             <el-tag v-if="user.admin" type="success">超级管理员</el-tag>
+            <el-button size="small" @click="detailAccount = user.id">查看明细</el-button>
             <template v-if="user.id !== localAccount.id">
               <el-popconfirm v-if="user.admin || !user.disabled"
                 :title="user.admin ? '确认取消 ' + user.userName + ' 的超级管理员权限？' : '确认授予 ' + user.userName + ' 超级管理员权限？'"
@@ -55,11 +59,14 @@
       </article>
       <accountPassword v-if="resetTarget" :target="resetTarget" @close="resetTarget = undefined" />
     </template>
+    <usageDetails v-if="visible && !sessionIssue && detailAccount !== undefined"
+      :users="manageUsers ? users : undefined" :accountId="manageUsers ? detailAccount : localAccount.id"
+      @close="detailAccount = undefined" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import http from "@/lib/http";
 import accountPassword from "@/components/accountPassword.vue";
@@ -67,6 +74,8 @@ import { localAccount, refreshLocalAccount, sessionIssue, type LocalAccount } fr
 import { canOpenSettings } from "@/stores/settings";
 
 const props = defineProps<{ visible: boolean; personal?: boolean }>();
+const usageDetails = defineAsyncComponent(() => import("./usageDetails.vue"));
+const detailAccount = ref<string>();
 const manageUsers = computed(() => !props.personal && !!localAccount.value && canOpenSettings.value);
 const users = ref<LocalAccount[]>([]);
 const resetTarget = ref<LocalAccount>();
