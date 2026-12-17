@@ -10,7 +10,7 @@
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
     @fullscreen="previewVisible = true"
     :bottomWidth="660"
-    :mediaAspect="previewUrl || inpaintGuideUrl ? imageAspect : 0">
+    :mediaAspect="(outputFile ?? inpaintGuide) ? imageAspect : 0">
     <template v-if="editor?.mode" #top><div ref="paintToolbar" /></template>
     <template #topActions>
       <el-button class="panoramaButton" :icon="IconPanoramaHorizontal" :disabled="toolDialog?.busy || generating || deleting || uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting || panorama?.busy || !previewUrl" text title="全景图" aria-label="全景图" @click.stop="panorama?.open($event)">全景图<icon-chevron-down class="menuChevron" :size="14" /></el-button>
@@ -25,6 +25,7 @@
     <template #topRightActions>
       <el-button :icon="IconPencil" :disabled="toolDialog?.busy || generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy || !previewUrl || gridSplit?.splitting" text title="标记" aria-label="标记" @click.stop="startEditor('mark')" />
     </template>
+    <template #overview><mediaOverview :file="outputFile ?? inpaintGuide" @aspect="imageAspect = $event" /></template>
     <mediaNodePreview v-model:resolution="resolution" :src="previewUrl || inpaintGuideUrl" class="imageContent nopan">
       <imageEditor
         v-if="previewUrl"
@@ -106,11 +107,11 @@
       </el-card>
     </template>
   </nodeSkeleton>
-  <mediaToolDialog ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runImageTool" />
+  <mediaToolDialog v-if="previewReady" ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runImageTool" />
   <imageLighting v-if="lightingVisible" ref="lighting" :src="imagePreviewUrl" :source="outputFile" :target="lightingTarget" :disabled="generating || deleting || uploading || gridSplit?.splitting" @close="lightingVisible = false" />
   <imageMultiAngle v-if="multiAngleVisible" ref="multiAngle" :src="imagePreviewUrl" :source="outputFile" :target="multiAngleTarget" :disabled="generating || deleting || uploading || gridSplit?.splitting" @close="multiAngleVisible = false" />
-  <imagePanorama ref="panorama" :src="imagePreviewUrl" :source="outputFile" :disabled="generating || deleting || uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting" @open="openPanorama" />
-  <imageGridSplit ref="gridSplit" :src="imagePreviewUrl" :disabled="generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy" :active="node.selected && !toolDialog?.visible" />
+  <imagePanorama v-if="previewReady" ref="panorama" :src="imagePreviewUrl" :source="outputFile" :disabled="generating || deleting || uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting" @open="openPanorama" />
+  <imageGridSplit v-if="previewReady" ref="gridSplit" :src="imagePreviewUrl" :disabled="generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy" :active="node.selected && !toolDialog?.visible" />
   <el-image-viewer v-if="inpaintPreviewVisible && inpaintGuideUrl" :urlList="[inpaintGuideUrl]" teleported @close="inpaintPreviewVisible = false" />
   <el-image-viewer
     v-if="previewVisible && previewUrl"
@@ -119,12 +120,27 @@
     @close="previewVisible = false" />
 </template>
 
+<script lang="ts">
+import { z } from "@toonflow/nodes-scaffold/runtime";
+
+const emptyParameters = z.strictObject({});
+const configParameters = z.strictObject({
+  providerId: z.string().min(1).optional(),
+  modelId: z.string().min(1).optional(),
+  size: z.string().min(1).optional(),
+  ratio: z.string().min(1).optional(),
+  other: z.record(z.string(), z.json()).optional(),
+}).refine((args) => (args.providerId === undefined) === (args.modelId === undefined), "providerId 与 modelId 必须同时提供");
+const promptParameters = z.strictObject({ prompt: z.string() });
+</script>
+
 <script setup lang="ts">
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
-import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
+import mediaOverview from "@toonflow/node-shared/mediaOverview";
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElImageViewer } from "element-plus";
 import { IconCheck, IconPhotoAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconLayoutGrid, IconBrush, IconPencil, IconSun, IconCameraRotate, IconPanoramaHorizontal, IconChevronDown } from "@tabler/icons-vue";
-import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
@@ -152,13 +168,15 @@ import imageGenerationSettings from "@toonflow/node-shared/imageGenerationSettin
 
 defineOptions({
   inheritAttrs: false,
+  flowProps: false,
   icon: IconPhotoAi,
   handles: [
     { id: "in", type: "target", dataType: ["IMAGE", "STRING"], label: "图片、文本输入" },
     { id: "image", type: "source", dataType: "IMAGE", label: "图片输出" },
   ] satisfies NodeHandle[],
 });
-const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals } = useNode({
+const { id, node, nodeProps, nodeEvent, outputs, files, ai, previewReady } = useNode({
+  hasOverview: true,
   label: "图片生成",
   onModelsChanged: () => void refreshProviderModels(),
 });
@@ -254,13 +272,12 @@ const generationState = useNodeGeneration(outputs, () => generationController?.a
 const { generating, running, costBlocked, pendingRecovery, cancelling } = generationState;
 watch(generating, value => { if (!value && !disposed && !deleting.value && !models.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
 const outputFile = computed(() => outputs.value.image?.dataType === "IMAGE" ? outputs.value.image.value : undefined);
-const inpaintGuideUrl = files.useFileUrl(
-  () => data.value.inpaint?.guide ? { url: data.value.inpaint.guide, mimeType: "image/png" } : undefined,
-  error => showNodeError(error, "重绘标注读取失败")
-);
+const inpaintGuide = computed(() => data.value.inpaint?.guide ? { url: data.value.inpaint.guide, mimeType: "image/png" } : undefined);
+const inpaintGuideUrl = files.useFileUrl(inpaintGuide, error => showNodeError(error, "重绘标注读取失败"), previewReady);
 const previewUrl = files.useFileUrl(
   outputFile,
-  (error) => showNodeError(error, "图片读取失败")
+  (error) => showNodeError(error, "图片读取失败"),
+  previewReady
 );
 const imagePreviewUrl = computed(() => editor.value?.previewSrc || previewUrl.value);
 
@@ -401,12 +418,10 @@ nodeEvent.on("delete", async () => {
   }
 });
 
-async function resizeImage(event: Event) {
+function resizeImage(event: Event) {
   const image = event.currentTarget as HTMLImageElement;
   if (!image.naturalWidth || !image.naturalHeight) return;
   imageAspect.value = image.naturalWidth / image.naturalHeight;
-  await nextTick();
-  updateNodeInternals();
 }
 
 function openTool(choice: MediaToolSelection) {
@@ -460,7 +475,7 @@ function getConfig() {
 nodeTools.register({
   name: "getConfig",
   description: "读取此图片生成节点的当前模型、分辨率、比例、自定义配置 other 及可选图片模型能力，models 中的 rules 声明自定义字段，不含密钥；未声明分辨率或比例时分别使用 2K、16:9",
-  parameters: z.strictObject({}),
+  parameters: emptyParameters,
   async execute(_args, { signal }) {
     signal?.throwIfAborted();
     await loadModels();
@@ -472,13 +487,7 @@ nodeTools.register({
 nodeTools.register({
   name: "setConfig",
   description: "修改此图片生成节点的模型、分辨率、比例或自定义配置 other；先用 getConfig 查询可选能力，providerId 与 modelId 必须同时提供；other 按目标模型 rules 的 field 和值要求填写，仅更新传入字段，其余保留，切换模型时使用新模型默认值；不修改提示词、不启动生成",
-  parameters: z.strictObject({
-    providerId: z.string().min(1).optional(),
-    modelId: z.string().min(1).optional(),
-    size: z.string().min(1).optional(),
-    ratio: z.string().min(1).optional(),
-    other: z.record(z.string(), z.json()).optional(),
-  }).refine((args) => (args.providerId === undefined) === (args.modelId === undefined), "providerId 与 modelId 必须同时提供"),
+  parameters: configParameters,
   async execute(args, { signal }) {
     signal?.throwIfAborted();
     if (generating.value || deleting.value) throw new Error("节点正在生成或删除，请稍后修改配置");
@@ -504,7 +513,7 @@ nodeTools.register({
 nodeTools.register({
   name: "setPrompt",
   description: "修改此节点的普通图片生成提示词，仅接收 prompt，支持 {{ref 1}} 等参考标记；分辨率 size、比例 ratio 等配置须先用 node:getConfig 查询能力，再单独调用 node:setConfig；不修改局部重绘提示词，不启动生成",
-  parameters: z.strictObject({ prompt: z.string() }),
+  parameters: promptParameters,
   execute({ prompt: value }) {
     if (deleting.value) throw new Error("节点正在删除，请稍后修改");
     data.value.prompt = value;
@@ -516,7 +525,7 @@ nodeTools.register({
 nodeTools.register({
   name: "generateImage",
   description: "启动此节点的后台普通图片生成，使用普通生成提示词、模型、分辨率、比例和参考图片；局部重绘模式下须先退出；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
+  parameters: emptyParameters,
   execute(_args, { signal }) {
     signal?.throwIfAborted();
     return startGeneration();

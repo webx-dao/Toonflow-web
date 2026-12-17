@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import axios from "axios";
 import { locale, translate } from "@toonflow/i18n/vue";
-import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ShallowRef } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowReactive, shallowRef, watch, type ShallowRef } from "vue";
 import { Panel, useVueFlow, type FlowExportObject } from "@vue-flow/core";
 import { ElMessage, ElMessageBox, type DropdownInstance, type FilterNodeMethodFunction, type InputInstance, type LoadFunction, type TreeInstance } from "element-plus";
 import { IconVector, IconCheck, IconChevronDown, IconChevronUp, IconChevronRight, IconDots, IconFolder, IconFolderOpen, IconFolderPlus, IconPlus, IconSearch } from "@tabler/icons-vue";
@@ -86,6 +86,7 @@ import { providerBalances, refreshProviderBalance } from "@/lib/providerBilling"
 const props = defineProps<{
   directory?: string;
   initialCanvasId?: string;
+  waitForNodes: (types: Set<string>) => Promise<void>;
   activateCanvas?: (id: string, signal?: AbortSignal) => Promise<void>;
   flushSave: (action?: () => Promise<void>) => Promise<void>;
   getSnapshot: () => FlowExportObject;
@@ -126,12 +127,14 @@ const nameInput = ref<InputInstance>();
 const canvasName = ref("");
 const renameError = ref("");
 const { setNodes, setEdges, setViewport } = useVueFlow();
+const deferredNodes = shallowReactive(new Set<string>());
 type CanvasEntry = { path: string; name: string; type: "file" | "directory"; children?: CanvasEntry[]; empty?: boolean; draft?: boolean };
 const folders = inject<ShallowRef<CanvasEntry[]>>("canvasFolders", shallowRef<CanvasEntry[]>([]));
 const loadedDirectories = inject<ShallowRef<string[]>>("canvasLoadedDirectories", shallowRef<string[]>([]));
 const expandedFolders = ref<string[]>([]);
 const pendingDirectories = new Map<string, Promise<void>>();
 let treeController = new AbortController();
+let directorySignal = treeController.signal;
 const canvasTree = ref<TreeInstance>();
 const canvasPicker = ref<HTMLElement>();
 const searchQuery = ref("");
@@ -279,6 +282,7 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
   treeController.abort();
   treeController = new AbortController();
   const controller = treeController;
+  directorySignal = controller.signal;
   onCleanup(() => { cancelled = true; controller.abort(); });
   pendingDirectories.clear();
   expandedFolders.value = [];
@@ -370,6 +374,7 @@ function checkCanvasDirectory(directory: string, signal?: AbortSignal) {
 
 async function applyCanvas(canvasId: string, directory: string, signal?: AbortSignal) {
   checkCanvasDirectory(directory, signal);
+  const mountSignal = directorySignal;
   const nextCanvas = canvases.value.find(canvas => canvas.id === canvasId);
   const currentCanvas = canvases.value.find(canvas => canvas.id === activeCanvasId.value);
   if (!nextCanvas) throw new Error("画布不存在，请重新获取画布列表");
@@ -388,17 +393,45 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
     for (const node of data.nodes) if (node.type === "remote-videoNode" && node.data) delete node.data.exportProgress;
     nextCanvas.flow = { nodes: data.nodes, edges: data.edges, viewport: data.viewport };
   }
+  const { nodes, edges, viewport } = nextCanvas.flow;
+  const batchSize = viewport.zoom < 0.2 ? 96 : 32;
+  const largeCanvas = nodes.length > 128;
+  if (largeCanvas) {
+    const types = new Set<string>();
+    for (const node of nodes) if (node.type?.startsWith("remote-")) types.add(node.type);
+    if (types.size) await props.waitForNodes(types);
+  }
+  checkCanvasDirectory(directory, signal);
+  mountSignal.throwIfAborted();
   await props.flushSave();
   checkCanvasDirectory(directory, signal);
+  mountSignal.throwIfAborted();
   if (currentCanvas) currentCanvas.flow = props.getSnapshot();
   // 应用画布数据时暂时清空文件名，避免初始化触发自动保存。
+  boundCanvas.value = undefined;
   activeCanvasId.value = "";
-  setNodes(nextCanvas.flow.nodes);
+  // 模型一次装入以保留完整连线，插件分批挂载。最后一批渲染完再恢复文件名和自动保存。
+  deferredNodes.clear();
+  if (largeCanvas) {
+    for (const node of nodes.slice(batchSize)) if (node.type?.startsWith("remote-")) deferredNodes.add(node.id);
+  }
+  setNodes(nodes);
   // 命中宽度由画布统一配置，不使用旧文件中的覆盖值。
-  setEdges(nextCanvas.flow.edges.map(({ interactionWidth, ...edge }) => edge));
-  await setViewport(nextCanvas.flow.viewport);
+  setEdges(edges.map(({ interactionWidth, ...edge }) => edge));
+  await setViewport(viewport);
+  // 模型替换后，即使外部调用被取消也要完成绑定。仅切换目录或卸载工作区时中止挂载。
+  for (let index = batchSize; deferredNodes.size && index < nodes.length; index += batchSize) {
+    // 后台画布的定时器会被浏览器限速，改用消息队列在两批之间让出主线程。
+    await new Promise<void>(resolve => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+      channel.port2.postMessage(null);
+    });
+    checkCanvasDirectory(directory, mountSignal);
+    for (const node of nodes.slice(index, index + batchSize)) deferredNodes.delete(node.id);
+  }
   await nextTick();
-  checkCanvasDirectory(directory);
+  checkCanvasDirectory(directory, mountSignal);
   boundCanvas.value = nextCanvas;
   activeCanvasId.value = nextCanvas.id;
   signal?.throwIfAborted();
@@ -809,7 +842,7 @@ function syncDocumentNode(canvasId: string, nodeId: string, handleId: string, te
   else if (inline) (data.outputs ??= {})[handleId] = { dataType: "STRING", value: text };
 }
 
-defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, renameCanvas, syncCanvasPath, syncDocumentNode, loadError });
+defineExpose({ getCanvases, peekCanvases, initialized, deferredNodes, addCanvas, switchCanvas, renameCanvas, syncCanvasPath, syncDocumentNode, loadError });
 </script>
 
 <style lang="scss" scoped>

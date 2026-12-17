@@ -5,7 +5,7 @@ import { useNodePreviewReady } from "./useNodePreviewReady";
 export interface WorkspaceFiles {
   list(path?: string): Promise<{ directory: string; entries: { name: string; path: string; type: "file" | "directory" }[] }>;
   read(path: string): Promise<ArrayBuffer>;
-  acquireUrl?(path: string, mimeType: string): { url: Promise<string>; release(): void };
+  acquireUrl?(path: string, mimeType: string, stream?: boolean): { url: Promise<string>; release(): void };
   readText(path: string, maxBytes?: number, signal?: AbortSignal): Promise<string>;
   readTextSnapshot(path: string): Promise<{ text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" }>;
   writeTextSnapshot(path: string, text: string, snapshot: { revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" }): Promise<string>;
@@ -63,9 +63,8 @@ export function useNodeFiles() {
     });
   }
 
-  function useFileUrl(file: MaybeRefOrGetter<NodeMediaValue | undefined>, onError: (error: unknown) => void) {
+  function useFileUrl(file: MaybeRefOrGetter<NodeMediaValue | undefined>, onError: (error: unknown) => void, previewReady = useNodePreviewReady()) {
     const fileUrl = ref("");
-    const previewReady = useNodePreviewReady();
     watch([() => toValue(file), previewReady], async ([value, ready], _previous, onCleanup) => {
       let cancelled = false;
       let url = "";

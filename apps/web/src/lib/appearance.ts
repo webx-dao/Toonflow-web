@@ -1,17 +1,35 @@
-import { ref, watchEffect } from "vue";
-import { uiSettings } from "@/stores/settings";
+import { computed, nextTick, ref, watchEffect } from "vue";
+import { uiSettings, updateUiSettings } from "@/stores/settings";
+
+const systemDark = ref(false);
+export const isDark = computed(() => {
+  const { theme } = uiSettings.value;
+  return theme === "system" ? systemDark.value : theme === "dark";
+});
+
+export function applyTheme(theme: typeof uiSettings.value.theme, { x, y }: { x: number; y: number }) {
+  if (!document.startViewTransition) return updateUiSettings({ theme });
+  const root = document.documentElement;
+  root.style.setProperty("--themeX", `${x}px`);
+  root.style.setProperty("--themeY", `${y}px`);
+  root.style.setProperty("--themeR", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+  document.startViewTransition(async () => {
+    updateUiSettings({ theme });
+    await nextTick();
+  });
+}
 
 export function registerAppearance() {
   const hostWindow = window as Window & {
     __electrobunSendToHost?: (message: { type: "appearance"; dark: boolean; backgroundColor: string; textColor: string }) => void;
   };
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
-  const systemDark = ref(systemTheme.matches);
+  systemDark.value = systemTheme.matches;
   const updateSystemTheme = (event: MediaQueryListEvent) => { systemDark.value = event.matches; };
   systemTheme.addEventListener("change", updateSystemTheme);
   const stop = watchEffect(() => {
-    const { theme, primaryColor, fontScale, radius } = uiSettings.value;
-    const dark = theme === "system" ? systemDark.value : theme === "dark";
+    const { primaryColor, fontScale, radius } = uiSettings.value;
+    const dark = isDark.value;
     const root = document.documentElement;
     root.classList.toggle("dark", dark);
     root.setAttribute("theme-mode", dark ? "dark" : "light");

@@ -1,28 +1,24 @@
 <template>
   <div class="messageViewport t-chat t-chat--normal">
     <div ref="messageList" class="messageList t-chat__list" role="region" aria-label="对话消息" tabindex="0">
-      <chat-item v-if="!messages.length && !disabled" role="assistant" variant="text">
-        <template #content>
-          <section class="welcomeMessage" aria-label="开始新对话">
-            <div class="welcomeHeader">
-              <img class="welcomeLogo" :src="logoUrl" alt="" />
-              <div>
-                <p class="welcomeLabel">你好，我是元镜视界助手</p>
-                <h3>从一个想法开始</h3>
-              </div>
-            </div>
-            <p class="welcomeDescription">聊聊你的故事、画面或镜头，让我们一起把想法落到画布上。</p>
-            <div class="welcomeSuggestions">
-              <el-button v-for="item in welcomeSuggestions" :key="item.label" class="welcomeSuggestion" text bg :disabled="locked" :aria-label="`填入提示：${item.label}`" @click="emit('fillPrompt', item.prompt)">
-                <component :is="item.icon" :size="19" aria-hidden="true" />
-                <span class="suggestionContent"><strong>{{ item.label }}</strong><span>{{ item.description }}</span></span>
-                <icon-arrow-up-right class="suggestionArrow" :size="15" aria-hidden="true" />
-              </el-button>
-            </div>
-            <p class="welcomeHint">点击填入提示，也可以直接输入，或添加图片、视频和文档。</p>
-          </section>
-        </template>
-      </chat-item>
+      <section v-if="!messages.length && !disabled" class="welcomeMessage" aria-label="开始新对话">
+        <div class="welcomeHeader">
+          <img class="welcomeLogo" :src="logoUrl" alt="" />
+          <div>
+            <p class="welcomeLabel">你好，我是元镜视界助手</p>
+            <h3>从一个想法开始</h3>
+          </div>
+        </div>
+        <p class="welcomeDescription">聊聊你的故事、画面或镜头，让我们一起把想法落到画布上。</p>
+        <div class="welcomeSuggestions">
+          <el-button v-for="item in welcomeSuggestions" :key="item.label" class="welcomeSuggestion" text bg :disabled="locked" :aria-label="`填入提示：${item.label}`" @click="emit('fillPrompt', item.prompt)">
+            <component :is="item.icon" :size="19" aria-hidden="true" />
+            <span class="suggestionContent"><strong>{{ item.label }}</strong><span>{{ item.description }}</span></span>
+            <icon-arrow-up-right class="suggestionArrow" :size="15" aria-hidden="true" />
+          </el-button>
+        </div>
+        <p class="welcomeHint">点击填入提示，也可以直接输入，或添加图片、视频和文档。</p>
+      </section>
       <div class="messageSpace" :style="{ height: `${messageVirtualizer.getTotalSize()}px` }">
         <div
           v-for="{ item, row } in visibleMessages"
@@ -36,34 +32,33 @@
           class="messageRow"
           :style="{ transform: `translateY(${row.start}px)` }"
           :class="{ userMessage: item.role === 'user', editingMessage: editingId === item.id }">
-          <chat-item :role="item.role" :variant="item.role === 'user' ? 'base' : 'text'" :textLoading="!!item.streaming && !compacting && !item.parts?.some(part => part.type === 'tool' || part.content)" animation="moving" @vue:updated="measureMessage($event.el?.parentElement ?? null)">
-            <template #content>
-              <div class="messageContent">
-                <div v-if="item.automation" class="automationLabel"><icon-calendar-clock :size="14" aria-hidden="true" /><span>自动化任务</span><bdi :title="item.automation.name">{{ item.automation.name }}</bdi></div>
-                <span v-if="item.role === 'user' && item.delivery?.mode === 'steer'" class="steeringLabel" title="当前任务的补充引导，已完成的操作不会撤销"><icon-corner-down-right :size="14" aria-hidden="true" />引导</span>
-                <div v-if="item.report" class="reportHeader"><icon-users-group :size="14" />{{ item.report.name }} 上报</div>
-                <div v-if="item.agentMessage" class="reportHeader"><icon-users-group :size="14" />来自 {{ item.agentMessage.fromName }} 的消息</div>
-                <template v-for="part in item.parts" :key="part.id">
-                  <chat-reasoning v-if="part.type === 'thinking' && part.content" class="messageReasoning" :collapsed="part.collapsed ?? true" expandIconPlacement="left" @update:collapsed="part.collapsed = $event">
-                    <template #expandIcon><component :is="(part.collapsed ?? true) ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
-                    <template #header>
-                      <span class="reasoningHeader">
-                        <icon-atom :size="14" />
-                        <span>思考</span>
-                        <span v-if="part.duration !== undefined" class="thinkingDuration">{{ part.duration.toFixed(1) }} 秒</span>
-                      </span>
-                    </template>
-                    <messageMarkdown v-if="!(part.collapsed ?? true)" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
-                  </chat-reasoning>
-                  <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
-                  <messageMarkdown v-else-if="part.type === 'text' && part.content" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
-                </template>
-                <attachmentList v-if="item.attachments?.length" :attachments="item.attachments" :directory="directory" />
-                <div v-if="item.role === 'user'" class="messageText"><mentionContent :content="item.content" :mentions="item.mentions" :directory="directory" /></div>
-                <div v-if="item.error" class="messageError" role="alert">{{ item.error }}</div>
-              </div>
-            </template>
-          </chat-item>
+          <div class="messageBubble" @vue:updated="measureMessage($event.el?.parentElement ?? null)">
+            <el-icon v-if="item.streaming && !compacting && !item.parts?.some(part => part.type === 'tool' || part.content)" class="is-loading" role="status" aria-label="正在生成"><icon-loader-2 :size="16" /></el-icon>
+            <div v-else class="messageContent">
+              <div v-if="item.automation" class="automationLabel"><icon-calendar-clock :size="14" aria-hidden="true" /><span>自动化任务</span><bdi :title="item.automation.name">{{ item.automation.name }}</bdi></div>
+              <span v-if="item.role === 'user' && item.delivery?.mode === 'steer'" class="steeringLabel" title="当前任务的补充引导，已完成的操作不会撤销"><icon-corner-down-right :size="14" aria-hidden="true" />引导</span>
+              <div v-if="item.report" class="reportHeader"><icon-users-group :size="14" />{{ item.report.name }} 上报</div>
+              <div v-if="item.agentMessage" class="reportHeader"><icon-users-group :size="14" />来自 {{ item.agentMessage.fromName }} 的消息</div>
+              <template v-for="part in item.parts" :key="part.id">
+                <chat-reasoning v-if="part.type === 'thinking' && part.content" class="messageReasoning" :collapsed="part.collapsed ?? true" expandIconPlacement="left" @update:collapsed="part.collapsed = $event">
+                  <template #expandIcon><component :is="(part.collapsed ?? true) ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
+                  <template #header>
+                    <span class="reasoningHeader">
+                      <icon-atom :size="14" />
+                      <span>思考</span>
+                      <span v-if="part.duration !== undefined" class="thinkingDuration">{{ part.duration.toFixed(1) }} 秒</span>
+                    </span>
+                  </template>
+                  <messageMarkdown v-if="!(part.collapsed ?? true)" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
+                </chat-reasoning>
+                <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
+                <messageMarkdown v-else-if="part.type === 'text' && part.content" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
+              </template>
+              <attachmentList v-if="item.attachments?.length" :attachments="item.attachments" :directory="directory" />
+              <div v-if="item.role === 'user'" class="messageText"><mentionContent :content="item.content" :mentions="item.mentions" :directory="directory" /></div>
+              <div v-if="item.error" class="messageError" role="alert">{{ item.error }}</div>
+            </div>
+          </div>
           <div v-if="!item.streaming" class="messageActions">
             <template v-if="editingId === item.id">
               <el-button text size="small" :disabled="busy || deletingId !== undefined || voiceActive" @click="emit('cancelEdit')"><icon-x :size="14" />取消</el-button>
@@ -87,22 +82,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUpdated, ref, watch, type ComponentPublicInstance } from "vue";
+import { computed, defineAsyncComponent, nextTick, onUpdated, ref, watch, type ComponentPublicInstance } from "vue";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
-import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconCalendarClock, IconChevronDown, IconChevronRight, IconCopy, IconCornerDownRight, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
-import browserPanel from "@toonflow/tool-browser/panel";
+import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconCalendarClock, IconChevronDown, IconChevronRight, IconCopy, IconCornerDownRight, IconLoader2, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
 import { isBrowserTool } from "@toonflow/tool-browser/client";
 import type { AgentToolCall } from "@toonflow/server/agent/types";
-import chatItem from "@tdesign-vue-next/chat/es/chat-item";
 import chatReasoning from "@tdesign-vue-next/chat/es/chat-reasoning";
-import messageMarkdown from "@/components/messageMarkdown.vue";
 import attachmentList from "../attachmentList.vue";
 import mentionContent from "../mentionContent.vue";
 import { mentionPlainText } from "../mentionText";
-import toolMessage from "../toolMessage.vue";
 import type { AgentMessage } from "../types";
 import "tdesign-vue-next/es/style/index.css";
 import "@tdesign-vue-next/chat/es/style/index.css";
+
+// 消息正文由项目的 Markdown 组件渲染，避免引入聊天库内置的第二套渲染器。
+const messageMarkdown = defineAsyncComponent(() => import("@/components/messageMarkdown.vue"));
+const toolMessage = defineAsyncComponent(() => import("../toolMessage.vue"));
+const browserPanel = defineAsyncComponent(() => import("@toonflow/tool-browser/panel"));
 
 const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 
@@ -367,30 +363,9 @@ const welcomeSuggestions = [
         justify-content: flex-end;
       }
 
-      &.editingMessage .t-chat__inner.user .t-chat__content .t-chat__detail {
-        width: 100%;
-        max-width: 100%;
-        padding: 0;
-        background: transparent;
-      }
-    }
-
-    .t-chat__inner {
-      margin-bottom: 0;
-
-      .t-chat__content {
-        min-width: 0;
-        padding-top: 0;
-
-        .t-chat__detail {
-          width: 100%;
-          max-width: 100%;
-          padding: 0;
-        }
-      }
-
-      &.user .t-chat__content .t-chat__detail {
-        width: auto;
+      &.userMessage:not(.editingMessage) .messageBubble {
+        width: fit-content;
+        margin-inline-start: auto;
         max-width: 80%;
         padding: 6px 10px;
         border-radius: calc(var(--ui-radius) * 1.25);

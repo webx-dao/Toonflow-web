@@ -15,6 +15,7 @@ import type { NodeDocumentContext } from "./nodeDocument";
 
 export type NodeOptions<T extends NodeOutputs = NodeOutputs> = {
   label?: string;
+  hasOverview?: boolean;
   icon?: Component;
   handles?: NodeHandle[];
   outputs?: T;
@@ -26,7 +27,7 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
   const documentContext = inject<NodeDocumentContext | undefined>("nodeDocument", undefined);
   const getNodeConfig = inject<((nodeType: string) => Record<string, unknown>) | undefined>("nodeConfig", undefined);
   const config = computed(() => readonly(getNodeConfig?.(node.type ?? "") ?? {}));
-  const previewReady = useNodePreviewReady();
+  const previewReady = useNodePreviewReady(options.hasOverview);
   const { updateNodeInternals } = useVueFlow();
   const defaults = getCurrentInstance()?.type as Pick<NodeOptions, "handles" | "icon"> | undefined;
   const handles = ref<NodeHandle[]>(options.handles ?? structuredClone(defaults?.handles ?? []));

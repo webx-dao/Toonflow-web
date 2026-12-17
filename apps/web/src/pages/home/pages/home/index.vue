@@ -14,7 +14,7 @@
           </div>
           <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="disabled" @change="selectAttachments" />
           <attachmentList v-if="promptAttachments.length" class="promptAttachments" :attachments="promptAttachments" removable restorable :disabled="disabled" @remove="promptAttachments.splice($event, 1)" @restore="restoreAttachment" />
-          <el-input ref="promptInput" v-model="prompt" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" resize="none" :disabled="disabled" :placeholder="promptPlaceholder" aria-label="创作描述" @paste.capture="pasteAttachments" />
+          <el-input ref="promptInput" v-model="prompt" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" resize="none" :disabled="disabled" :placeholder="promptPlaceholder" aria-label="创作描述" @focus="promptFocused = true" @blur="promptFocused = false" @paste.capture="pasteAttachments" />
           <template #footer>
             <div class="composerFooter">
               <div class="composerTools">
@@ -22,7 +22,7 @@
                 <workspacePicker ref="promptWorkspacePicker" v-model="workspaceDirectory" :disabled="disabled" />
               </div>
               <div class="sendActions">
-                <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" class="modelSelect" hideOfficial :disabled="disabled" />
+                <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" class="modelSelect" hideOfficial :active="active" :disabled="disabled" />
                 <el-button class="sendButton" type="primary" :circle="!!workspaceDirectory" :icon="workspaceDirectory ? IconArrowUp : IconFolder" :loading="loading" :disabled="disabled || (!!workspaceDirectory && pendingPastes > 0)" :aria-label="workspaceDirectory ? '发送' : '选择工作目录'" @click="workspaceDirectory ? submit() : promptWorkspacePicker?.chooseDirectory()">
                   <template v-if="!workspaceDirectory" #default>选择工作目录</template>
                 </el-button>
@@ -36,7 +36,7 @@
     <section class="previewSection" aria-labelledby="homeProjectsTitle">
       <div class="sectionHeader">
         <h2 id="homeProjectsTitle">项目</h2>
-        <button class="moreButton" type="button" @click="emit('showSection', 'projects')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
+        <button class="moreButton" type="button" aria-label="更多项目" @click="emit('showSection', 'projects')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
       </div>
       <div class="previewGrid">
         <projectLaunchCard :disabled="disabled" :loading="loading" @create="emit('create')" />
@@ -46,7 +46,7 @@
     <section v-if="exploreProjects.length" class="previewSection" aria-labelledby="homeExploreTitle">
       <div class="sectionHeader">
         <h2 id="homeExploreTitle">探索</h2>
-        <button class="moreButton" type="button" @click="emit('showSection', 'explore')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
+        <button class="moreButton" type="button" aria-label="更多探索作品" @click="emit('showSection', 'explore')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
       </div>
       <div class="previewGrid exploreGrid">
         <exploreCard v-for="item in exploreProjects" :key="item.id" :item="item" @click="selectedProjectId = item.id" />
@@ -79,7 +79,7 @@ const exploreCard = defineAsyncComponent(() => import("../explore/exploreCard.vu
 
 const exploreDetail = defineAsyncComponent(() => import("../explore/exploreDetail.vue"));
 
-const props = defineProps<{ disabled: boolean; loading: boolean }>();
+const props = defineProps<{ active: boolean; disabled: boolean; loading: boolean }>();
 const emit = defineEmits<{
   // 新建项目卡片不传请求，由外壳选择文件夹新建或打开。
   create: [request?: { directory: string; prompt: string; attachments: AgentAttachment[]; model: string; reasoningEffort: string }];
@@ -96,6 +96,7 @@ const workspaceDirectory = ref(workspaceStore.project?.directory ?? "");
 const selectedModel = ref("");
 const reasoningEffort = ref("");
 const prompt = ref("");
+const promptFocused = ref(false);
 const promptInput = ref<InputInstance>();
 const promptAttachments = ref<AgentAttachment[]>([]);
 const pendingPastes = ref(0);
@@ -122,14 +123,19 @@ onMounted(() => {
   window.addEventListener("dragend", clearAttachmentDrag, true);
   window.addEventListener("drop", clearAttachmentDrag, true);
   window.addEventListener("blur", clearAttachmentDrag);
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const canAnimate = ref(!document.hidden && !motion.matches);
+  function updateMotion() {
+    canAnimate.value = !document.hidden && !motion.matches;
+  }
+  document.addEventListener("visibilitychange", updateMotion, { signal: pageLifetime.signal });
+  motion.addEventListener("change", updateMotion, { signal: pageLifetime.signal });
   let phraseIndex = 0;
-  watch([() => !!prompt.value, locale], ([hasInput], _previous, onCleanup) => {
-    if (reduceMotion) {
+  watch([() => props.active && canAnimate.value && !promptFocused.value && !prompt.value, locale], ([animate], _previous, onCleanup) => {
+    if (!animate) {
       promptPlaceholder.value = translate(placeholderPhrases[0]!);
       return;
     }
-    if (hasInput) return;
     const segmenter = new Intl.Segmenter(locale.value, { granularity: "grapheme" });
     const phrases = placeholderPhrases.map(phrase => [...segmenter.segment(translate(phrase))].map(part => part.segment));
     let characterCount = 0;
@@ -295,8 +301,12 @@ async function restoreAttachment(index: number) {
   max-width: 1040px;
   margin: clamp(32px, 6vh, 64px) auto 0;
 
+  @media (max-width: 560px) { margin-top: 0; }
+
   .creationPanel {
     margin-bottom: 56px;
+
+    @media (max-width: 560px) { margin-bottom: 32px; }
 
     .brand {
       display: flex;
@@ -316,6 +326,15 @@ async function restoreAttachment(index: number) {
         font-weight: 500;
         line-height: 1.3;
         letter-spacing: -0.5px;
+      }
+
+      @media (max-width: 560px) {
+        align-items: flex-start;
+        flex-direction: column;
+        margin-bottom: 18px;
+
+        .brandLogo { width: 116px; height: 27px; }
+        h1 { font-size: 20px; }
       }
     }
 
@@ -452,6 +471,19 @@ async function restoreAttachment(index: number) {
 
               .modelSelect { flex: 1; }
             }
+          }
+        }
+
+        @media (max-width: 560px) {
+          :deep(.el-card__body) { padding: 12px 14px 4px; }
+          :deep(.el-card__footer) { padding: 6px 10px 10px; }
+        }
+
+        @media (max-width: 390px) {
+          .composerFooter .sendActions:has(.sendButton:not(.is-circle)) {
+            flex-wrap: wrap;
+            .modelSelect { flex-basis: 100%; }
+            .sendButton { width: 100%; }
           }
         }
 

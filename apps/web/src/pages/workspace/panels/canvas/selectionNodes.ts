@@ -1,7 +1,12 @@
 import type { GraphNode } from "@vue-flow/core";
+import type { ComputedRef, InjectionKey } from "vue";
+
+export const canvasChildrenKey: InjectionKey<ComputedRef<Map<string, GraphNode[]>>> = Symbol("canvasChildren");
 
 export function getSelectionRoots(selection: GraphNode[], nodes: GraphNode[]) {
+  if (selection.length < 2) return selection.slice();
   const selected = new Map(selection.map(node => [node.id, node]));
+  if (!selection.some(node => node.parentNode)) return [...selected.values()];
   const byId = new Map(nodes.map(node => [node.id, node]));
   return [...selected.values()].filter(node => {
     const visited = new Set([node.id]);
@@ -15,7 +20,7 @@ export function getSelectionRoots(selection: GraphNode[], nodes: GraphNode[]) {
   });
 }
 
-export function getSelectionTree(selection: GraphNode[], nodes: GraphNode[]) {
+export function indexChildren(nodes: GraphNode[]) {
   const children = new Map<string, GraphNode[]>();
   for (const node of nodes) {
     if (!node.parentNode) continue;
@@ -23,6 +28,10 @@ export function getSelectionTree(selection: GraphNode[], nodes: GraphNode[]) {
     siblings.push(node);
     children.set(node.parentNode, siblings);
   }
+  return children;
+}
+
+export function getSelectionTree(selection: GraphNode[], nodes: GraphNode[], children = indexChildren(nodes)) {
   const result: GraphNode[] = [];
   const visited = new Set<string>();
   function visit(node: GraphNode) {
@@ -37,10 +46,12 @@ export function getSelectionTree(selection: GraphNode[], nodes: GraphNode[]) {
 }
 
 export function fitGroupBounds(nodes: GraphNode[], groups: Set<GraphNode>) {
-  for (const group of getSelectionTree([...groups], nodes).reverse()) {
+  if (!groups.size) return;
+  const childrenByParent = indexChildren(nodes);
+  for (const group of getSelectionTree([...groups], nodes, childrenByParent).reverse()) {
     if (!groups.has(group)) continue;
-    const children = nodes.filter(node => node.parentNode === group.id);
-    if (!children.length || children.some(node => !node.dimensions.width || !node.dimensions.height)) continue;
+    const children = childrenByParent.get(group.id);
+    if (!children?.length || children.some(node => !node.dimensions.width || !node.dimensions.height)) continue;
     const left = Math.min(...children.map(node => node.position.x)) - 24;
     const top = Math.min(...children.map(node => node.position.y)) - 40;
     const width = Math.max(...children.map(node => node.position.x + node.dimensions.width)) - left + 24;
@@ -56,7 +67,11 @@ export function fitGroupBounds(nodes: GraphNode[], groups: Set<GraphNode>) {
 }
 
 export function finishGroupDrag(nodes: GraphNode[], draggedNodes: GraphNode[]) {
+  if (!draggedNodes.length) return;
+  const allGroups = nodes.filter(node => node.type === "canvasGroup");
+  if (!allGroups.length) return;
   const byId = new Map(nodes.map(node => [node.id, node]));
+  const roots = getSelectionRoots(draggedNodes.filter(node => byId.get(node.id) === node), nodes);
   const affected = new Set<GraphNode>();
   function ancestors(node: GraphNode) {
     const result: GraphNode[] = [];
@@ -70,12 +85,12 @@ export function finishGroupDrag(nodes: GraphNode[], draggedNodes: GraphNode[]) {
     return result;
   }
   // 所有归属判断使用松手时的矩形，避免先贴合的组吸收原本不相交的节点。
-  const rectangles = new Map(nodes.map(node => {
+  const rectangles = new Map([...allGroups, ...roots].map(node => {
     const parents = ancestors(node);
     const position = parents.reduce((point, parent) => ({ x: point.x + parent.position.x, y: point.y + parent.position.y }), { ...node.position });
     return [node.id, { ...position, ...node.dimensions, depth: parents.length }];
   }));
-  const groups = nodes.filter(node => node.type === "canvasGroup" && !node.hidden).sort((a, b) => {
+  const groups = allGroups.filter(node => !node.hidden).sort((a, b) => {
     const first = rectangles.get(a.id)!;
     const second = rectangles.get(b.id)!;
     return second.depth - first.depth || first.width * first.height - second.width * second.height;
@@ -88,14 +103,15 @@ export function finishGroupDrag(nodes: GraphNode[], draggedNodes: GraphNode[]) {
       && a.y < b.y + b.height && a.y + a.height > b.y;
   }
   let reparented = false;
-  for (const node of getSelectionRoots(draggedNodes.filter(node => byId.get(node.id) === node), nodes)) {
+  for (const node of roots) {
     const parent = byId.get(node.parentNode ?? "");
     ancestors(node).filter(ancestor => ancestor.type === "canvasGroup").forEach(ancestor => affected.add(ancestor));
     if (!node.dimensions.width || !node.dimensions.height) continue;
     const retainsParent = parent?.type === "canvasGroup" && intersects(node, parent);
     const target = groups.find(group => {
+      if (group === node || !intersects(node, group)) return false;
       const parents = ancestors(group);
-      return group !== node && intersects(node, group) && !parents.includes(node) && (!retainsParent || parents.includes(parent));
+      return !parents.includes(node) && (!retainsParent || parents.includes(parent));
     }) ?? (retainsParent ? parent : undefined);
     if (target === parent || (!target && parent?.type !== "canvasGroup")) continue;
     const position = rectangles.get(node.id)!;

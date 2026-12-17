@@ -1,0 +1,214 @@
+# Toonflow 云端接口清单
+
+[文档目录](./readme.md) · [自动请求](#自动请求) · [渠道接口](#渠道接口) · [模型调用](#模型调用) · [匿名统计](#匿名统计) · [桌面更新](#桌面更新) · [动态文件地址](#动态文件地址) · [源码索引](#源码索引)
+
+**核对日期**　2026 年 12 月 17 日
+
+**云端域名**　`https://api.toonflow.net`
+
+本次从仓库源码、本地构建产物和本机已安装的模型供应商中识别出 **49 个固定接口**，其中 39 个用于账号、钱包、供应商、插件和社区等渠道业务，9 个用于模型调用，1 个用于匿名统计。桌面更新按版本拼接路径，文件传输使用服务端返回的地址，两者单独列出。
+
+> 这是静态接入清单。编号与此前排查结果一致，按云端 HTTP 方法和路径计数，忽略查询参数。多个本地入口复用同一云端请求时只计一次。未向云端发送验证请求，无法据此确认某次请求是否发出、成功或产生费用。
+
+## 自动请求
+
+本次核对的独立部署已配置 Toonflow 账号与官方供应商，多租户和匿名统计均关闭。创作端已过滤官方模型，但进入首页、初始化账号供应商、打开工作区仍有访问云端的路径。下表按触发时机排列。
+
+| 场景 | 可能发出的云端请求 | 条件及用途 |
+| --- | --- | --- |
+| 创作端启动或切换账号 | 24 · `getProviderSource` | 独立模式已配置账号时，刷新官方文本和媒体供应商。 |
+| 进入创作首页 | 32 · `getProjects` | 自动取 3 个作品作为预览，无需云端账号。 |
+| 打开工作区、窗口重新获得焦点或恢复可见 | 48 · `/v1/balance` | 已配置账号且安装的媒体供应商支持查余额时刷新。画布隐藏官方余额卡片后，刷新逻辑仍保留。 |
+| 打开登录页 | 1 · `getCaptcha` | 获取图形验证码。 |
+| 打开已登录账号的总览 | 9、10 · `getPreviewData`、`getUsageStatistics` | 加载余额、消费趋势和用量统计。 |
+| 打开钱包 | 13–16 · 充值信息与赠送金 | 加载套餐、协议、优惠及赠送金。查看充值记录或支付、兑换后才会查询第 17 项订单。 |
+| 打开文本或媒体模型设置 | 22 · `getVendors` | 查询内置供应商版本。打开内置预设并选中供应商后还会调用第 23 项。 |
+| 打开“关于” | 38 · `getSponsorList` | 加载赞助商列表。 |
+| 开启匿名统计 | 49 · `report` | 本机已关闭。开启后按会话和定时间隔上报。 |
+| 本地桌面端启用自动更新 | [版本清单与安装包](#桌面更新) | 选择官方源时访问 Toonflow。独立 Web 部署不注册桌面更新任务。 |
+
+## 渠道接口
+
+下表的云端请求均相对于 `https://api.toonflow.net`。点击本地入口可查看对应路由的参数校验与转发实现。路径中的 `/web/web/` 和 `plugIn` 大小写均按现有代码保留。
+
+[渠道适配器](../apps/server/src/utils/channel/toonflow.ts)负责组装上游请求。[本地代理](../apps/server/src/lib/channelRequest.ts)负责校验应用来源，并在需要时核对账号身份。第 1–5、22–23、32–35、38–39 项的云端请求不附带账号令牌，其余渠道接口需要账号授权。本地入口还受当前运行模式和权限约束。
+
+### 用户账号
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 1 | `GET /web/toonflow/user/getCaptcha` | [`GET /api/channel/user/getCaptcha`](../apps/server/src/routes/channel/user/getCaptcha.ts) | 打开登录页或刷新验证码时，获取图形验证码和本次校验标识。 |
+| 2 | `POST /web/toonflow/user/sendSmsCode` | [`POST /api/channel/user/sendSmsCode`](../apps/server/src/routes/channel/user/sendSmsCode.ts) | 完成人机验证后，向手机号发送注册或找回密码所需的短信验证码。 |
+| 3 | `POST /web/toonflow/user/register` | [`POST /api/channel/user/register`](../apps/server/src/routes/channel/user/register.ts) | 用手机号、昵称、密码和短信验证码注册，支持邀请码，返回用户编号。 |
+| 4 | `POST /web/toonflow/user/login` | [`POST /api/channel/user/login`](../apps/server/src/routes/channel/user/login.ts) | 校验手机号或邮箱、密码和图形验证码，返回登录令牌及账号信息。 |
+| 5 | `POST /web/toonflow/user/forgotPassword` | [`POST /api/channel/user/forgotPassword`](../apps/server/src/routes/channel/user/forgotPassword.ts) | 使用短信验证码核验手机号，重置登录密码。 |
+
+当前[首页账号菜单](../apps/web/src/pages/home/homeAccount.vue)在独立模式下通过本地设置清除登录状态，未发现单独的 Toonflow 云端退出登录请求。
+
+### API 凭证
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 6 | `GET /web/web/key/getKeyData` | [`POST /api/channel/subAccounts/get`](../apps/server/src/routes/channel/subAccounts/get.ts) | 按页查询或搜索 API Key，返回凭证名称、余额、限额类型、有效期和状态。 |
+| 7 | `POST /web/web/key/addKey` | [`POST /api/channel/subAccounts/create`](../apps/server/src/routes/channel/subAccounts/create.ts) | 创建 API Key，可指定额度和到期时间。 |
+| 8 | `POST /web/web/key/delKey` | [`POST /api/channel/subAccounts/remove`](../apps/server/src/routes/channel/subAccounts/remove.ts) | 按凭证 ID 删除指定的云端 API Key。 |
+
+本地路径中的 `subAccounts` 对应账号页的“凭证”。第 6 项本地使用 POST，服务端转为 GET 请求云端。
+
+### 账户与消费统计
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 9 | `GET /web/web/pointsPreview/getPreviewData` | [`GET /api/channel/account/getPreviewData`](../apps/server/src/routes/channel/account/getPreviewData.ts) | 打开账号总览时，读取账户余额、赠送余额、累计消费和每日消费趋势。 |
+| 10 | `POST /web/web/pointsPreview/getUsageStatistics` | [`POST /api/channel/account/getUsageStatistics`](../apps/server/src/routes/channel/account/getUsageStatistics.ts) | 按模型或凭证汇总请求次数和费用，支持时间范围与筛选条件。 |
+| 11 | `GET /web/web/operationLog/getOperationLog` | [`GET /api/channel/account/getTaskRecords`](../apps/server/src/routes/channel/account/getTaskRecords.ts) | 分页查询生成任务，可按任务编号搜索，包含模型、费用、耗时、状态、结果和失败原因。 |
+| 12 | `POST /web/web/query/getPointsConsumption` | [`POST /api/channel/account/getPointsConsumption`](../apps/server/src/routes/channel/account/getPointsConsumption.ts) | 按时间范围和可选凭证查询消费总额及次数。 |
+
+第 9 项用于账号总览。第 48 项供模型供应商查询余额，两个入口的返回字段和触发时机不同。
+
+### 钱包与充值
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 13 | `GET /web/web/recharge/getRechargeData` | [`GET /api/channel/wallet/getPlans`](../apps/server/src/routes/channel/wallet/getPlans.ts) | 获取充值套餐、充值金额、到账金额、赠送金额和比例。 |
+| 14 | `GET /web/web/recharge/getPresentation` | [`GET /api/channel/wallet/getPresentation`](../apps/server/src/routes/channel/wallet/getPresentation.ts) | 读取充值协议、活动展示内容、适用套餐及折扣规则。 |
+| 15 | `GET /web/web/recharge/getActivity` | [`GET /api/channel/wallet/getActivity`](../apps/server/src/routes/channel/wallet/getActivity.ts) | 判断当前账号的活动资格，获取首充优惠、固定或阶梯赠送规则和有效期。 |
+| 16 | `GET /web/web/recharge/getBonusBatches` | [`GET /api/channel/wallet/getBonusBatches`](../apps/server/src/routes/channel/wallet/getBonusBatches.ts) | 按可用、已用或已过期状态查询赠送金批次、剩余额度及到期时间。 |
+| 17 | `GET /web/web/order/getOrder` | [`GET /api/channel/wallet/getOrders`](../apps/server/src/routes/channel/wallet/getOrders.ts) | 分页查询订单号、金额、支付方式、状态、支付时间和赠送信息。 |
+| 18 | `POST /web/web/recharge/exchange` | [`POST /api/channel/wallet/exchange`](../apps/server/src/routes/channel/wallet/exchange.ts) | 提交兑换码，为当前账户兑换额度。 |
+| 19 | `POST /web/web/recharge/pay` | [`POST /api/channel/wallet/pay`](../apps/server/src/routes/channel/wallet/pay.ts) | 按套餐或自定义金额创建充值订单，返回微信支付二维码地址或支付宝支付链接。 |
+| 20 | `GET /web/web/recharge/queryOrder` | [`GET /api/channel/wallet/getPaymentStatus`](../apps/server/src/routes/channel/wallet/getPaymentStatus.ts) | 支付期间按订单号查询支付状态。 |
+
+打开[钱包面板](../apps/web/src/components/settings/panels/account/wallet.vue)时会加载套餐与活动。创建支付订单和兑换额度需要用户操作。
+
+### 模型目录与供应商
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 21 | `GET /web/web/model/getModelData` | [`GET /api/channel/model/getModelData`](../apps/server/src/routes/channel/model/getModelData.ts) | 查询官方模型的类型、能力、可用性、计价单位及分段计费规则。当前保留查询组件，未发现常规页面挂载官方供应商卡片。 |
+| 22 | `GET /web/toonflow/provider/getVendors` | [`GET /api/providers/builtin/list`](../apps/server/src/routes/providers/builtin/list.ts) | 按文本或媒体类型获取内置供应商名称、版本和更新时间，用于添加供应商及检查升级。 |
+| 23 | `GET /web/toonflow/provider/getVendorSource` | [`GET /api/providers/builtin/source`](../apps/server/src/routes/providers/builtin/source.ts) | 按供应商 ID 和类型读取指定供应商的 TypeScript 源码及元数据。 |
+| 24 | `GET /web/web/provider/getProviderSource` | [`GET /api/channel/provider/getSource`](../apps/server/src/routes/channel/provider/getSource.ts) | 获取当前云端账号的官方文本和媒体供应商源码，用于初始化或刷新账号供应商。 |
+
+第 22、23 项也供多租户后台的 [内置供应商列表](../apps/server/src/routes/multiTenant/providers/builtin/list.ts) 和 [源码读取](../apps/server/src/routes/multiTenant/providers/builtin/source.ts) 复用。使用自有模型密钥时，打开内置供应商列表或下载预设仍可能访问 Toonflow。
+
+### 插件市场
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 25 | `POST /web/web/plugIn/getPlugIn` | [`POST /api/channel/plugin/getPlugins`](../apps/server/src/routes/channel/plugin/getPlugins.ts) | 分页查询插件，支持分类、搜索、我的插件和收藏。安装时也会通过列表核对下载信息。 |
+| 26 | `POST /web/web/plugIn/getPluginExistence` | [`POST /api/channel/plugin/getPluginExistence`](../apps/server/src/routes/channel/plugin/getPluginExistence.ts) | 按插件类型和标识，批量检查插件是否已在市场中存在。 |
+| 27 | `POST /web/web/plugIn/toggleCollection` | [`POST /api/channel/plugin/toggleCollection`](../apps/server/src/routes/channel/plugin/toggleCollection.ts) | 切换指定插件的收藏状态，返回最新状态。 |
+| 28 | `POST /web/web/plugIn/getUploadSignature` | [`POST /api/channel/plugin/getUploadSignature`](../apps/server/src/routes/channel/plugin/getUploadSignature.ts) | 申请插件封面或演示视频的上传地址、文件标识和内容类型。 |
+| 29 | `POST /web/web/plugIn/uploadPlugin` | [`POST /api/channel/plugin/uploadPlugin`](../apps/server/src/routes/channel/plugin/uploadPlugin.ts) | 提交新插件的文件内容、名称、标识、类型、版本及展示素材。 |
+| 30 | `POST /web/web/plugIn/updatePlugin` | [`POST /api/channel/plugin/updatePlugin`](../apps/server/src/routes/channel/plugin/updatePlugin.ts) | 按插件 ID 重新提交文件、版本、描述和展示素材。 |
+| 31 | `POST /web/web/plugIn/deletePlugin` | [`POST /api/channel/plugin/deletePlugin`](../apps/server/src/routes/channel/plugin/deletePlugin.ts) | 按 ID 删除云端市场中的指定插件。 |
+
+市场支持节点、工具、技能、智能体和文件扩展。第 28 项只签发上传地址，插件文件本身随第 29 或 30 项提交。
+
+### 社区、首页与赞助商
+
+| 编号 | 云端请求 | 本地入口 | 功能与触发条件 |
+| ---: | --- | --- | --- |
+| 32 | `POST /v1/explore/getProjects` | [`POST /api/channel/community/getExploreProjects`](../apps/server/src/routes/channel/community/getExploreProjects.ts) | 获取作品列表、分类、作者、封面和互动数量。首页请求 3 个作品，探索页支持搜索和分页。 |
+| 33 | `POST /v1/explore/getProject` | [`POST /api/channel/community/getExploreProject`](../apps/server/src/routes/channel/community/getExploreProject.ts) | 查看作品详情，获取介绍、视频地址和分享链接。 |
+| 34 | `POST /v1/explore/getProcess` | [`POST /api/channel/community/getExploreProcess`](../apps/server/src/routes/channel/community/getExploreProcess.ts) | 查看制作过程，获取画布、节点、连线、提示词和媒体地址。 |
+| 35 | `POST /v1/explore/getDownload` | [`POST /api/channel/community/getExploreDownload`](../apps/server/src/routes/channel/community/getExploreDownload.ts) | 申请项目文件的下载地址，供本地工作区导入。 |
+| 36 | `POST /web/toonflow/explore/getUploadSignature` | [`POST /api/channel/community/getExploreUploadSignature`](../apps/server/src/routes/channel/community/getExploreUploadSignature.ts) | 为封面、视频或项目 ZIP 压缩包申请上传签名。 |
+| 37 | `POST /web/toonflow/explore/uploadProject` | [`POST /api/channel/community/uploadExploreProject`](../apps/server/src/routes/channel/community/uploadExploreProject.ts) | 提交作品标题、说明及已上传的封面、视频和可选项目文件标识，返回提交编号与状态。 |
+| 38 | `POST /web/sponsor/getSponsorList` | [`GET /api/channel/community/getSponsorList`](../apps/server/src/routes/channel/community/getSponsorList.ts) | 打开“关于”面板时，读取赞助商名称、标志和介绍。 |
+| 39 | `POST /web/toonflow/home/getAdvertisements` | [`GET /api/channel/community/getAdvertisements`](../apps/server/src/routes/channel/community/getAdvertisements.ts) | 获取顶部横幅、轮播参数、侧栏广告和跳转配置。后端保留路由，当前 Web 源码和构建产物均未找到调用入口。 |
+
+第 38、39 项本地使用 GET，服务端转为 POST 请求云端。
+
+## 模型调用
+
+本机官方文本供应商的基础地址为 `https://api.toonflow.net/v1`，使用 `openai-completions` 协议。媒体路径来自已安装的 `data/providers/toonflow.ts`，版本为 `2.0.6`。账号重新获取供应商源码后，模型、路径及轮询行为可能变化。
+
+[文本模型目录](../apps/server/src/utils/ai/index.ts)、[媒体模型目录](../apps/server/src/utils/media/generation.ts)和[节点选择器](../packages/nodeScaffold/src/nodeAi.ts)均过滤官方供应商。第 40–47 项只描述请求交给该供应商时使用的接口。常规模型选择界面隐藏了这些模型，不能据此推断用户的生成任务经过 Toonflow。
+
+| 编号 | 云端请求 | 本地入口或调用方 | 功能 |
+| ---: | --- | --- | --- |
+| 40 | `POST /v1/chat/completions` | [`POST /api/ai/generate`](../apps/server/src/routes/ai/generate.ts) 或 [Agent 运行时](../apps/server/src/agent/runtime/requests.ts) | 文本对话、流式回复、工具调用，以及模型支持的多模态输入。 |
+| 41 | `POST /v1/image/generateImage` | [`POST /api/ai/media/generate`](../apps/server/src/routes/ai/media/generate.ts) | 提交文生图、参考图等图片任务，获取任务编号。 |
+| 42 | `POST /v1/image/getImageStatus` | 媒体供应商内部轮询 | 查询图片任务状态、失败原因及单图或多图结果。 |
+| 43 | `POST /v1/video/generateVideo` | [`POST /api/ai/media/generate`](../apps/server/src/routes/ai/media/generate.ts) | 提交视频任务，按模型支持情况传入提示词、首尾帧或参考素材。 |
+| 44 | `POST /v1/video/getVideoStatus` | 媒体供应商内部轮询 | 查询视频任务状态、失败原因和生成结果。 |
+| 45 | `POST /v1/tts/create` | [`POST /api/ai/media/generate`](../apps/server/src/routes/ai/media/generate.ts) | 创建语音合成任务，按模型支持情况传入文本、音色和参考素材。 |
+| 46 | `POST /v1/tts/getAudioStatus` | 媒体供应商内部轮询 | 查询语音任务状态、失败原因和音频结果。 |
+| 47 | `POST /v1/price` | [`POST /api/ai/media/price`](../apps/server/src/routes/ai/media/price.ts) | 根据媒体类型、模型、分辨率、时长和参考素材信息等参数获取估价。 |
+| 48 | `GET /v1/balance` | [`POST /api/ai/media/balance`](../apps/server/src/routes/ai/media/balance.ts) | 查询余额和计量单位，按返回内容显示凭证余额、累计消费及充值。 |
+
+**任务状态**　供应商提交任务后立即用 `taskICode` 查询一次。任务尚未结束时，等待 3 秒再查询，单次生成最多等待 60 分钟。[本地任务状态接口](../apps/server/src/routes/ai/media/tasks/status.ts)供前端读取本地任务进度，与第 42、44、46 项的云端轮询分开。
+
+**价格与余额**　[计费模块](../apps/server/src/utils/media/billing.ts)可将相同报价缓存 30 秒，并在本地供应商生成结束后刷新余额。[余额通知流](../apps/server/src/routes/ai/media/balanceEvents.ts)由本地服务向前端推送，未单独计为云端接口。
+
+## 匿名统计
+
+| 编号 | 云端请求 | 调用方 | 功能 |
+| ---: | --- | --- | --- |
+| 49 | `POST /web/telemetry/report` | [Web 前端直接请求](../apps/web/src/lib/anonymousData.ts) | 发送本次会话的累计使用统计，当前本机关闭。 |
+
+开启后，前端在初始化时上报一次，之后每 60 秒上报，页面转为隐藏或触发 `pagehide` 时也会尝试上报。
+
+| 数据类别 | 请求体中的信息 |
+| --- | --- |
+| 标识与时间 | 匿名标识、会话标识、启动时间、上报时间、上报序号、可见时长、活跃时长和交互采样次数。 |
+| 软件与环境 | 应用版本、是否为桌面端、系统平台、浏览器及语言。 |
+| 项目与模型 | 项目数量、是否有项目打开、文本供应商和模型数量、媒体配置数量。 |
+| 画布与操作 | 节点总数、连线总数、按类型统计的节点数量、页面和操作事件计数。 |
+| Agent | 启动、成功、失败、取消次数及相应耗时。 |
+
+## 桌面更新
+
+[更新源配置](../apps/server/src/utils/desktop/index.ts)默认使用 `https://api.toonflow.net/web/version/desktopUpdates/`。下表的文件名拼接在该地址之后，全部使用 GET。切换为 GitHub 或自定义源后，实际域名和文件名可能变化。
+
+| 平台 | 官方源相对文件名 | 用途 |
+| --- | --- | --- |
+| Windows | `{channel}-win-{arch}-update.json` | 获取版本清单及完整包文件名。 |
+| Windows | `{channel}-win-{arch}-{currentHash}.patch` | 下载从当前构建开始的增量补丁。 |
+| Windows | `{manifest.artifact.file}` | 按清单下载完整 `.tar.zst` 更新包。 |
+| macOS | `stable-macos-{arch}-update.json` | 获取稳定版更新清单。 |
+| macOS | `stable-macos-{arch}-{targetHash}.pkg` | 下载目标构建的安装包。 |
+| Linux | `stable-linux-{arch}-update.json` | 获取稳定版 DEB 更新清单。 |
+| Linux | `stable-linux-{arch}-{targetHash}.deb` | 下载目标构建的完整 DEB 包。 |
+| Linux | `stable-linux-{arch}-{currentHash}.deb.patch` | 下载适用于当前构建的增量补丁。 |
+
+`channel` 是更新渠道，`arch` 是处理器架构，`currentHash` 和 `targetHash` 分别是当前和目标构建标识。桌面端通过 [`POST /api/desktop/update/check`](../apps/server/src/routes/desktop/update/check.ts) 检查版本，通过 [`POST /api/desktop/update/download`](../apps/server/src/routes/desktop/update/download.ts) 下载更新。
+
+[自动更新逻辑](../apps/web/src/stores/desktopUpdate.ts)启动时检查一次，之后每 15 分钟判断是否满足检查条件。窗口隐藏、近期没有操作、开发渠道或已有更新任务等情况下会跳过自动检查。
+
+## 动态文件地址
+
+客户端或服务端会继续访问云端响应返回的地址。实际域名可能属于对象存储、CDN 或其他站点。下表只列出来源字段，不记录临时签名或完整下载链接。
+
+| 方法 | 地址来源 | 用途 |
+| --- | --- | --- |
+| PUT | 第 28 项返回的 `uploadUrl` | [上传插件封面或演示视频](../apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue)。 |
+| PUT | 第 36 项返回的 `uploadUrl` | [上传作品封面、视频和可选项目压缩包](../apps/web/src/pages/home/pages/explore/publishWorkDialog.vue)。 |
+| GET | 第 25 项插件条目的 `link` | [安装插件时下载文件](../apps/server/src/lib/pluginMarket.ts)。 |
+| GET | 第 35 项返回的 `downloadUrl` | [下载作品项目并导入工作区](../apps/web/src/pages/home/pages/explore/exploreDetail.vue)。 |
+| GET | 第 32–34 项中的封面、头像、视频和节点媒体地址 | 在探索列表、作品详情和制作过程中加载资源。 |
+| GET | 第 42、44、46 项返回的媒体结果地址 | 生成结果以 URL 返回时，下载图片、视频或音频。 |
+| GET | 第 38 项赞助商的 `logoUrl` | 在[关于面板](../apps/web/src/components/settings/panels/about/index.vue)加载赞助商标志。 |
+
+### 官网与控制台链接
+
+以下地址用于浏览器页面跳转，不计入固定 API 数量。
+
+| 页面 | 地址 |
+| --- | --- |
+| 官网 | [toonflow.net](https://toonflow.net/) |
+| 官方模型平台 | [api.toonflow.net](https://api.toonflow.net/) |
+| 账号控制台 | [账号信息](https://api.toonflow.net/console/preview) |
+| 插件控制台 | [插件管理](https://api.toonflow.net/console/plugIn) |
+
+## 源码索引
+
+| 要核对的问题 | 仓库入口 |
+| --- | --- |
+| 云端地址、请求方法和响应校验在哪里定义？ | [渠道选择](../apps/server/src/utils/channel/index.ts) · [云端适配器](../apps/server/src/utils/channel/toonflow.ts) · [接口类型](../apps/server/src/utils/channel/types.ts) |
+| 本地路由怎样连接云端？ | [路由注册表](../apps/server/src/router.ts) · [渠道路由](../apps/server/src/routes/channel/) · [内置供应商](../apps/server/src/utils/media/builtin.ts) |
+| 启动时为什么会下载供应商？ | [创作端启动](../apps/web/src/bootstrap/creation.ts) · [设置加载与供应商刷新](../apps/web/src/stores/settings.ts) · [本地安装入口](../apps/server/src/routes/providers/account/install.ts) · [供应商解析与保存](../apps/server/src/utils/media/provider.ts) |
+| 首页与工作区何时发出请求？ | [首页作品预览](../apps/web/src/pages/home/pages/home/index.vue) · [工作区入口](../apps/web/src/pages/workspace/index.vue) · [余额刷新与订阅](../apps/web/src/lib/providerBilling.ts) |
+| 桌面更新如何拼接文件名？ | [Windows](../apps/desktop/src/update/windowsUpdater.ts) · [macOS](../apps/desktop/src/update/macPkgUpdater.ts) · [Linux](../apps/desktop/src/update/linuxDebUpdater.ts) · [清单与下载](../apps/desktop/src/update/packageDownload.ts) |

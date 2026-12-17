@@ -79,6 +79,7 @@ import {
 } from "@tabler/icons-vue";
 import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
 import { finishGroupDrag, getSelectionRoots, getSelectionTree } from "../selectionNodes";
+import { measureCanvasNodes } from "../arrangeCanvas";
 import { arrangeSelection, type ArrangeSelectionMode } from "../arrangeSelection";
 import { remapNodeReferences } from "../canvasFiles";
 
@@ -287,7 +288,7 @@ async function selectNodes(ids: string[], signal: AbortSignal) {
   const nodes = ids.flatMap(id => flow.findNode(id) ?? []);
   flow.addSelectedNodes(getSelectionRoots(nodes, flow.getNodes.value));
   flow.nodesSelectionActive.value = true;
-  flow.updateNodeInternals(ids);
+  measureCanvasNodes(flow, ids);
 }
 
 function startDragCopy(selection: GraphNode[], withEdges: boolean) {

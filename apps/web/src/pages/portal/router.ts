@@ -81,10 +81,11 @@ const router = createRouter({
         },
       ],
     },
-    { path: "/login", name: "login", beforeEnter: openStudio },
-    { path: "/signIn", beforeEnter: openStudioLogin },
-    { path: "/home", beforeEnter: openStudio },
-    { path: "/workspace", beforeEnter: openStudio },
+    // 这些入口由守卫切换到创作应用，门户自身不渲染视图。
+    { path: "/login", name: "login", components: {}, beforeEnter: openStudio },
+    { path: "/signIn", components: {}, beforeEnter: openStudioLogin },
+    { path: "/home", components: {}, beforeEnter: openStudio },
+    { path: "/workspace", components: {}, beforeEnter: openStudio },
   ],
 });
 

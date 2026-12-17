@@ -10,11 +10,12 @@ for (const group of ["nodes", "tools", "ext"]) {
   await rm(resolve(projectDir, "build", group), { recursive: true, force: true });
   for (const entry of await readdir(groupDirectory, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    await $`${process.execPath} run build`
+    // Vite 及其配置统一用 Bun，避免本机 Node 接管后无法加载工作区的 JSON 模块。
+    await $`${process.execPath} --bun run build`
       .cwd(resolve(groupDirectory, entry.name))
       .env({ ...process.env, NODE_ENV: "production" });
   }
 }
 
-await $`${process.execPath} run build`.cwd(resolve(projectDir, "apps/web"));
+await $`${process.execPath} --bun run build`.cwd(resolve(projectDir, "apps/web"));
 await $`${process.execPath} run build`.cwd(resolve(projectDir, "apps/server"));

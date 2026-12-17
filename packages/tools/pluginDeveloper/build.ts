@@ -45,7 +45,8 @@ for (const name of ["package.json", "LICENSE.txt", "ThirdPartyNoticeText.txt", "
   ...(await readdir(join(typescript, "lib"))).filter(name => name.endsWith(".d.ts")).map(name => `lib/${name}`)]) {
   files[`node_modules/typescript/${name}`] = await readFile(join(typescript, name));
 }
-const archive = zipSync(files, { level: 9, mtime: new Date(2000, 0, 1) });
+// ZIP 只保存目录结构，整包压缩可复用不同模块和类型声明里的重复内容。
+const archive = await Bun.zstdCompress(zipSync(files, { level: 0, mtime: new Date(2000, 0, 1) }), { level: 12 });
 const digest = createHash("sha256").update(archive).digest("hex");
 const contents = `export const digest=${JSON.stringify(digest)},data=${JSON.stringify(Buffer.from(archive).toString("base64"))};`;
 await mkdir(output, { recursive: true });

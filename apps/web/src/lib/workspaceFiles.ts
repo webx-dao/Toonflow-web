@@ -4,7 +4,7 @@ import { toValue, type MaybeRefOrGetter } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { registerApiLanguage } from "@/lib/i18n";
 
-type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
+export type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
 export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" };
 const client = axios.create({ baseURL: "/api/workspaces/files", headers: { "x-toonflow-workspace": "1" } });
 registerApiLanguage(client);
@@ -59,13 +59,15 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data;
   }
 
-  function acquireUrl(path: string, mimeType?: string) {
+  function acquireUrl(path: string, mimeType?: string, stream = false) {
     const directory = getDirectory();
-    const key = JSON.stringify([directory, path, mimeType]);
+    // 视频缩略图只取首帧，允许浏览器按 Range 读取，不占用整段视频的 Blob 缓存。
+    const linked = (stream || linkedMedia) && /^(video|audio)\//.test(mimeType ?? "");
+    const key = JSON.stringify([directory, path, mimeType, linked]);
     let entry = fileUrls.get(key);
     if (!entry) {
       // ACT: 部分 Chromium 环境下 XHR 的 blob 响应在大文件（约 10 MB 起的视频）上会以 net::ERR_FAILED 失败，改读 ArrayBuffer 再自建 Blob；代价是读取时短暂占用双份内存。
-      const url = linkedMedia && /^(video|audio)\//.test(mimeType ?? "")
+      const url = linked
         ? client.post<{ data: { url: string } }>("/link", { directory, path }).then(({ data }) => data.data.url)
         : client.get<ArrayBuffer>("/read", { params: { directory, path }, responseType: "arraybuffer" })
           .then(({ data, headers }) => URL.createObjectURL(new Blob([data], { type: mimeType || String(headers["content-type"] || "") })));

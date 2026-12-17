@@ -26,13 +26,18 @@
         </button>
       </nav>
       <div class="sidebarFooter">
+        <button class="sidebarItem" type="button" :aria-label="nextThemeLabel" :title="nextThemeLabel" @click="applyTheme(isDark ? 'light' : 'dark', $event)">
+          <icon-sun v-if="isDark" :size="18" aria-hidden="true" />
+          <icon-moon v-else :size="18" aria-hidden="true" />
+          <span class="sidebarText">{{ nextThemeLabel }}</span>
+        </button>
         <homeAccount :collapsed="sidebarCollapsed" @openSettings="openSettingsPanel()" @openUpdate="openSettingsPanel('about')" />
       </div>
     </aside>
     <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll">
       <div class="pageBody">
         <el-main class="pageContent">
-          <homePage v-show="activeSection === 'home'" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
+          <homePage v-show="activeSection === 'home'" :active="activeSection === 'home' && !settingsVisible" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
           <projectsPage v-if="loadedSections.has('projects')" v-show="activeSection === 'projects'" :disabled="creating || opening" :loading="creating || !!relocationPicker?.selecting" @create="createProject()" @open="openProject" />
           <explorePage v-if="loadedSections.has('explore')" v-show="activeSection === 'explore'" :scrollElement="pageScroll?.wrapRef" />
           <trumanMapPage v-if="loadedSections.has('trumanMap')" v-show="activeSection === 'trumanMap'" />
@@ -49,13 +54,14 @@
 <script setup lang="ts">
 import { translate } from "@toonflow/i18n/vue";
 import axios from "axios";
-import { defineAsyncComponent, onUnmounted, provide, reactive, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onUnmounted, provide, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
 import { IconHome, IconCompass, IconFolder } from "@tabler/icons-vue";
 const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
+import { applyTheme, isDark } from "@/lib/appearance";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
 import workspacePicker from "./workspacePicker.vue";
@@ -73,6 +79,7 @@ const settingsPanel = ref("");
 const settingsDialog = ref<{ openPanel: (id: string) => boolean }>();
 provide("openSettingsPanel", (id: string) => openSettingsPanel(id));
 const sidebarCollapsed = ref(false);
+const nextThemeLabel = computed(() => isDark.value ? translate("浅色") : translate("深色"));
 const pageScroll = ref<ScrollbarInstance>();
 const activeSection = ref("home");
 const homeSections = [

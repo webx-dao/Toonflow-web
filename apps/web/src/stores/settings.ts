@@ -48,7 +48,7 @@ export const settingsStorage = {
   },
 };
 
-export const defaultUiSettings: { theme: "dark"; language: Locale | "system"; primaryColor: string; fontScale: number; mobileScale: number; radius: number; startupAnimation: boolean } = { theme: "dark", language: "zh-CN", primaryColor: "#409eff", fontScale: 100, mobileScale: 75, radius: 8, startupAnimation: true };
+export const defaultUiSettings: { theme: "light" | "dark" | "system"; language: Locale | "system"; primaryColor: string; fontScale: number; mobileScale: number; radius: number; startupAnimation: boolean } = { theme: "dark", language: "zh-CN", primaryColor: "#409eff", fontScale: 100, mobileScale: 75, radius: 8, startupAnimation: true };
 export const uiSettings = computed(() => {
   const raw = settings.value.ui;
   const ui = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};

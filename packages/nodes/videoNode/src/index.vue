@@ -7,7 +7,7 @@
     topWidth="max-content"
     :downloadUrl="!exporting && outputFile ? previewUrl : ''"
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
-    :mediaAspect="previewUrl ? videoAspect : 0"
+    :mediaAspect="(outputFile ?? preview) ? videoAspect : 0"
     @pointerenter="hovered = $event.pointerType !== 'touch'"
     @pointerleave="hovered = false"
     @fullscreen="player?.enterFullscreen()">
@@ -39,6 +39,7 @@
         </template>
       </el-dropdown>
     </template>
+    <template #overview><mediaOverview :file="outputFile ?? preview" @aspect="videoAspect = $event" /></template>
     <mediaNodePreview v-model:resolution="resolution" :src="exporting ? '' : previewUrl" class="videoContent nopan" :inert="!!task">
       <div v-if="exporting" class="exportLoading" role="status" aria-label="视频导出中">
         <el-progress type="circle" :percentage="exportProgress" :width="64" :strokeWidth="3" />
@@ -74,15 +75,25 @@
       </div>
     </mediaNodePreview>
   </nodeSkeleton>
-  <videoActions ref="actions" :file="outputFile" :src="previewUrl" :disabled="uploading || exporting" />
+  <videoActions v-if="previewReady" ref="actions" :file="outputFile" :src="previewUrl" :disabled="uploading || exporting" />
 </template>
 
+<script lang="ts">
+import { z } from "@toonflow/nodes-scaffold/runtime";
+
+const fileParameters = z.strictObject({
+  path: z.string().min(1).max(4096),
+  mimeType: z.string().regex(/^video\/[a-zA-Z0-9.+-]+$/),
+});
+</script>
+
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, ref } from "vue";
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
+import mediaOverview from "@toonflow/node-shared/mediaOverview";
 import { IconVideo, IconUpload, IconFolder, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
 import { ElButton, ElMessage, ElProgress, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, nodeTools, useNode, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import videoPlayer from "./components/videoPlayer.vue";
 import videoActions from "./components/videoActions.vue";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
@@ -91,10 +102,12 @@ import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
 
 defineOptions({
   inheritAttrs: false,
+  flowProps: false,
   icon: IconVideo,
   handles: [{ id: "video", type: "source", dataType: "VIDEO", label: "视频输出" }] satisfies NodeHandle[],
 });
-const { node, nodeProps, outputs, nodeEvent, files, updateNodeInternals } = useNode({
+const { node, nodeProps, outputs, nodeEvent, files, previewReady } = useNode({
+  hasOverview: true,
   label: "视频",
 });
 const { task, preview } = useMediaToolResult(node.id, "video");
@@ -112,7 +125,8 @@ const resolution = ref("");
 const outputFile = computed(() => outputs.value.video?.dataType === "VIDEO" ? outputs.value.video.value : undefined);
 const previewUrl = files.useFileUrl(
   () => outputFile.value ?? preview.value,
-  (error) => showError(error, "视频读取失败")
+  (error) => showError(error, "视频读取失败"),
+  previewReady
 );
 
 nodeEvent.on("save", (reason) => {
@@ -130,10 +144,7 @@ nodeEvent.on("delete", () => {
 nodeTools.register({
   name: "setVideo",
   description: "选择工作区内已有的视频文件作为此节点的输出，path 使用工作区相对路径",
-  parameters: z.strictObject({
-    path: z.string().min(1).max(4096),
-    mimeType: z.string().regex(/^video\/[a-zA-Z0-9.+-]+$/),
-  }),
+  parameters: fileParameters,
   async execute({ path, mimeType }, { signal }) {
     signal?.throwIfAborted();
     if (task.value || uploading.value || exporting.value || actions.value?.processing) throw new Error("视频处理中，请稍后重试");
@@ -150,12 +161,10 @@ nodeTools.register({
   },
 });
 
-async function resizeVideo(event: Event) {
+function resizeVideo(event: Event) {
   const video = event.currentTarget as HTMLVideoElement;
   if (!video.videoWidth || !video.videoHeight) return;
   videoAspect.value = video.videoWidth / video.videoHeight;
-  await nextTick();
-  updateNodeInternals();
 }
 
 function uploadVideo(event: Event) {

@@ -10,7 +10,7 @@
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
     @fullscreen="player?.enterFullscreen()"
     :bottomWidth="660"
-    :mediaAspect="displayUrl ? videoAspect : 0">
+    :mediaAspect="(outputFile ?? sourceFile) ? videoAspect : 0">
     <template #topActions>
       <el-button :icon="IconMovie" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing || actions?.creatingAnalysis" @click.stop="actions?.createRetake()">片段重拍</el-button>
       <el-button :icon="IconMusic" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('extractAudio')">提取声音</el-button>
@@ -33,6 +33,7 @@
         </template>
       </el-dropdown>
     </template>
+    <template #overview><mediaOverview :file="outputFile ?? sourceFile" @aspect="videoAspect = $event" /></template>
     <mediaNodePreview v-model:resolution="resolution" :src="displayUrl" class="videoContent nopan">
       <videoPlayer
         v-if="displayUrl"
@@ -133,15 +134,33 @@
     </template>
   </nodeSkeleton>
   <video v-if="sourceUrl" :key="sourceUrl" hidden preload="metadata" :src="sourceUrl" @loadedmetadata="readSourceDuration" />
-  <videoActions ref="actions" :file="outputFile" :src="previewUrl" :disabled="generating || deleting || uploading" />
+  <videoActions v-if="previewReady" ref="actions" :file="outputFile" :src="previewUrl" :disabled="generating || deleting || uploading" />
 </template>
+
+<script lang="ts">
+import { z } from "@toonflow/nodes-scaffold/runtime";
+
+const emptyParameters = z.strictObject({});
+const configParameters = z.strictObject({
+  providerId: z.string().min(1).optional(),
+  modelId: z.string().min(1).optional(),
+  duration: z.number().positive().optional(),
+  resolution: z.string().min(1).optional(),
+  ratio: z.string().min(1).optional(),
+  mode: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
+  generateAudio: z.boolean().optional(),
+  other: z.record(z.string(), z.json()).optional(),
+}).refine((args) => (args.providerId === undefined) === (args.modelId === undefined), "providerId 与 modelId 必须同时提供");
+const promptParameters = z.strictObject({ prompt: z.string() });
+</script>
 
 <script setup lang="ts">
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
+import mediaOverview from "@toonflow/node-shared/mediaOverview";
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
 import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconPlayerPlay, IconPlayerPause, IconTrash, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
-import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeMediaResult, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, type NodeMediaModel, type NodeMediaResult, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
 import { getVideoRatios } from "@toonflow/providers";
 import modelLabel from "@toonflow/node-shared/modelLabel";
@@ -166,13 +185,15 @@ import generationSettings from "./components/generationSettings.vue";
 
 defineOptions({
   inheritAttrs: false,
+  flowProps: false,
   icon: IconCameraAi,
   handles: [
     { id: "in", type: "target", dataType: ["IMAGE", "VIDEO", "AUDIO", "STRING"], label: "图片、视频、音频、文本输入" },
     { id: "video", type: "source", dataType: "VIDEO", label: "视频输出" },
   ] satisfies NodeHandle[],
 });
-const { id, node, nodeProps, nodeEvent, outputs, files, ai, ffmpeg, updateNodeInternals } = useNode({
+const { id, node, nodeProps, nodeEvent, outputs, files, ai, ffmpeg, previewReady } = useNode({
+  hasOverview: true,
   label: "视频生成",
   onModelsChanged: () => void refreshProviderModels(),
 });
@@ -599,7 +620,8 @@ function getGenerationInput(prompt: string, duration = data.value.duration): Omi
 const outputFile = computed(() => outputs.value.video?.dataType === "VIDEO" ? outputs.value.video.value : undefined);
 const previewUrl = files.useFileUrl(
   outputFile,
-  (error) => showNodeError(error, "视频读取失败")
+  (error) => showNodeError(error, "视频读取失败"),
+  previewReady
 );
 type PreviewMode = "clip" | "full" | "result";
 const previewMode = ref<PreviewMode>("result");
@@ -797,13 +819,11 @@ nodeEvent.on("delete", async () => {
   }
 });
 
-async function resizeVideo(event: Event) {
+function resizeVideo(event: Event) {
   const video = event.currentTarget as HTMLVideoElement;
   if (sourceUrl.value && displayUrl.value === sourceUrl.value && Number.isFinite(video.duration)) sourceDuration.value = video.duration;
   if (!video.videoWidth || !video.videoHeight) return;
   videoAspect.value = video.videoWidth / video.videoHeight;
-  await nextTick();
-  updateNodeInternals();
 }
 
 function getConfig() {
@@ -827,7 +847,7 @@ function getConfig() {
 nodeTools.register({
   name: "getConfig",
   description: "读取此视频生成节点的当前配置、自定义配置 other、可选视频模型能力及适合当前引用的模式，models 中的 rules 声明自定义字段，不含密钥；ratios 为当前时长与分辨率的可选比例，其他组合见 durationResolutionMap",
-  parameters: z.strictObject({}),
+  parameters: emptyParameters,
   async execute(_args, { signal }) {
     signal?.throwIfAborted();
     await loadModels();
@@ -839,16 +859,7 @@ nodeTools.register({
 nodeTools.register({
   name: "setConfig",
   description: "修改此视频生成节点的模型、时长、分辨率、比例、模式、声音或自定义配置 other；先用 getConfig 查询能力，providerId 与 modelId 必须同时提供；other 按目标模型 rules 的 field 和值要求填写，仅更新传入字段，其余保留，切换模型时使用新模型默认值；mode 使用返回的原始字符串或数组，须匹配当前引用；不修改提示词、不启动生成",
-  parameters: z.strictObject({
-    providerId: z.string().min(1).optional(),
-    modelId: z.string().min(1).optional(),
-    duration: z.number().positive().optional(),
-    resolution: z.string().min(1).optional(),
-    ratio: z.string().min(1).optional(),
-    mode: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
-    generateAudio: z.boolean().optional(),
-    other: z.record(z.string(), z.json()).optional(),
-  }).refine((args) => (args.providerId === undefined) === (args.modelId === undefined), "providerId 与 modelId 必须同时提供"),
+  parameters: configParameters,
   async execute(args, { signal }) {
     signal?.throwIfAborted();
     if (generating.value || deleting.value) throw new Error("节点正在生成或删除，请稍后修改配置");
@@ -884,7 +895,7 @@ nodeTools.register({
 nodeTools.register({
   name: "setPrompt",
   description: "修改此节点的视频生成提示词，仅接收 prompt，支持 {{ref 1}} 等参考标记；时长 duration、分辨率等配置须先用 node:getConfig 查询能力，再单独调用 node:setConfig；不启动生成",
-  parameters: z.strictObject({ prompt: z.string() }),
+  parameters: promptParameters,
   execute({ prompt: value }) {
     if (deleting.value) throw new Error("节点正在删除，请稍后修改");
     data.value.prompt = value;
@@ -896,7 +907,7 @@ nodeTools.register({
 nodeTools.register({
   name: "generateVideo",
   description: "启动此节点的后台视频生成，使用当前提示词、模型、模式、时长、分辨率、比例和参考素材；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
+  parameters: emptyParameters,
   execute(_args, { signal }) {
     signal?.throwIfAborted();
     return startGeneration();

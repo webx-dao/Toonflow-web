@@ -142,7 +142,7 @@ export function t(strings: TemplateStringsArray, ...values: unknown[]): string {
   return translate(msg(strings, ...values));
 }
 
-if (typeof window === "undefined") {
+if (!("window" in globalThis)) {
   for (const locale of Object.keys(catalogLoaders) as Locale[]) ensureCatalog(locale);
 }
 

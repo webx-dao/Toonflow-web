@@ -117,7 +117,15 @@ export async function createApp({
   }));
   const { createA2aRouter } = await import("@/agent/a2a");
   app.use("/a2a", createA2aRouter());
-  app.use(express.static(webRoot));
+  const assetsDirectory = resolve(webRoot, "assets");
+  app.use(express.static(webRoot, {
+    setHeaders(response, file) {
+      // 仅缓存 Vite 带内容哈希的产物，入口页和固定名称的门户资源继续按请求校验。
+      if (dirname(file) === assetsDirectory && /-[\w-]{8}\.(js|css|svg|png)$/.test(file)) {
+        response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    },
+  }));
 
   // 错误处理
   app.use((err: Error & { status?: number }, request: Request, response: Response, next: NextFunction) => {

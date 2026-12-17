@@ -11,20 +11,10 @@
         <el-button :icon="IconFolderPlus" :disabled="loading || editing || !listing || !!browseError" @click="manageEntry('mkdir')">新建文件夹</el-button>
       </div>
       <el-alert v-if="browseError" :title="browseError" type="error" :closable="false" />
-      <el-table v-loading="loading" :data="listing?.entries ?? []" height="300" emptyText="当前目录为空">
-        <el-table-column label="名称" minWidth="160">
-          <template #default="{ row }">
-            <el-button v-if="row.type === 'directory'" class="entryName" link :icon="IconFolder" :title="row.name" :disabled="loading || editing" @click="loadDirectory([listing?.path, row.path].filter(Boolean).join('/'))">{{ row.name }}</el-button>
-            <span v-else class="fileName" :title="row.name"><icon-file :size="18" aria-hidden="true" /><span>{{ row.name }}</span></span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="130" align="right">
-          <template #default="{ row }">
-            <el-button link :disabled="loading || editing" :aria-label="`重命名 ${row.name}`" @click="manageEntry('rename', row as WorkspaceEntry)">重命名</el-button>
-            <el-button link type="danger" :disabled="loading || editing" :aria-label="`删除 ${row.name}`" @click="manageEntry('remove', row as WorkspaceEntry)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="entryList" v-loading="loading">
+        <workspaceEntries :entries="listing?.entries ?? []" :disabled="loading || editing || !!browseError"
+          @open="loadDirectory([listing?.path, $event].filter(Boolean).join('/'))" @manage="manageEntry" />
+      </div>
     </div>
     <template #footer>
       <el-button :disabled="editing" @click="dialogVisible = false">取消</el-button>
@@ -36,14 +26,14 @@
 <script setup lang="ts">
 import axios from "axios";
 import { translate } from "@toonflow/i18n/vue";
-import { onBeforeUnmount, ref } from "vue";
+import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { IconFolder, IconFolderPlus, IconFile, IconChevronDown, IconChevronUp, IconArrowLeft } from "@tabler/icons-vue";
-import useWorkspaceFiles from "@/lib/workspaceFiles";
+import { IconFolder, IconFolderPlus, IconChevronDown, IconChevronUp, IconArrowLeft } from "@tabler/icons-vue";
+import useWorkspaceFiles, { type WorkspaceEntry } from "@/lib/workspaceFiles";
 import { actualPlatform, isLocalMobile } from "@/lib/platform";
 import { publicWeb } from "@/stores/multiTenant";
 
-type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
+const workspaceEntries = defineAsyncComponent(() => import("./workspaceEntries.vue"));
 type DirectoryListing = {
   path: string;
   absolutePath: string;
@@ -57,7 +47,7 @@ const dialogVisible = ref(false);
 const selecting = ref(false);
 const loading = ref(false);
 const editing = ref(false);
-const listing = ref<DirectoryListing>();
+const listing = shallowRef<DirectoryListing>();
 const browseError = ref("");
 let finishSelection: ((directory: string | null) => void) | undefined;
 onBeforeUnmount(() => finishSelection?.(null));
@@ -98,7 +88,9 @@ async function loadDirectory(path: string) {
     if (data.code !== 200) throw new Error(data.message);
     listing.value = { ...data.data, entries: [] };
     const { entries } = await useWorkspaceFiles(data.data.absolutePath).list();
-    listing.value = { ...data.data, entries: entries.sort((a, b) => Number(b.type === "directory") - Number(a.type === "directory") || a.name.localeCompare(b.name, "zh-CN", { numeric: true })) };
+    const { compare } = new Intl.Collator("zh-CN", { numeric: true });
+    entries.sort((a, b) => Number(b.type === "directory") - Number(a.type === "directory") || compare(a.name, b.name));
+    listing.value = { ...data.data, entries };
   } catch (err) {
     browseError.value = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message || "读取目录失败，请重试" : "读取目录失败，请重试";
   } finally { loading.value = false; }
@@ -174,19 +166,6 @@ function confirmDirectory() {
     .el-button { flex-shrink: 0; }
   }
 
-  .entryName {
-    max-width: 100%;
-    color: var(--el-text-color-regular);
-    :deep(.el-icon) { font-size: 18px; color: var(--el-text-color-secondary); }
-    :deep(> span) { overflow: hidden; text-overflow: ellipsis; }
-  }
-
-  .fileName {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    svg { flex-shrink: 0; color: var(--el-text-color-secondary); }
-    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  }
+  .entryList { height: min(300px, 48dvh); }
 }
 </style>
