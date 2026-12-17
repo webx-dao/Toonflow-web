@@ -447,6 +447,39 @@ docker compose start
 
 ### 4.3 服务器安装
 
+#### Windows x64 本机部署
+
+在仓库根目录打开 PowerShell，使用 [deployLocal.ps1](./deployLocal.ps1) 部署独立 Web 服务。需预装项目指定的 Bun 或带 npm 的 Node.js。脚本优先使用匹配的 Bun，缺少时通过 npm 安装到仓库的 `work/runtime/`，不修改系统 PATH。
+
+```powershell
+.\deployLocal.ps1 deploy
+.\deployLocal.ps1 status
+```
+
+部署成功后，系统默认浏览器会自动打开 [创作台](http://127.0.0.1:3000/#/home)。也可手动访问 [门户](http://127.0.0.1:3000/)。首次建项目可选择 `data/workspaces/myProject`。登录渠道账号和配置模型按需进行，独立模式的本地工作区不要求云端登录。
+
+`deploy` 按锁文件安装依赖、准备工作目录和 FFmpeg、构建插件与前后端，再在后台启动服务。系统和应用目录都没有 FFmpeg 时，脚本调用项目安装器下载并校验 FFmpeg 和 FFprobe。启动日志见 `work/server.log` 和 `work/serverError.log`。
+
+部署完成后，日常使用可直接双击仓库根目录的脚本。启动和重启复用已有构建，默认端口为 `3000`。执行失败时窗口会保留错误信息。停止或重启前请先保存工作并等待任务结束。
+
+| 双击脚本 | 作用 |
+| --- | --- |
+| [startLocal.bat](./startLocal.bat) | 启动服务并在页面可访问后打开创作台。服务已运行时直接打开创作台。 |
+| [stopLocal.bat](./stopLocal.bat) | 停止当前仓库的本机服务。 |
+| [restartLocal.bat](./restartLocal.bat) | 停止服务并等待进程退出，再启动并打开创作台。服务未运行时直接启动。 |
+
+也可以在 PowerShell 中执行对应的命令。
+
+```powershell
+.\deployLocal.ps1 start
+.\deployLocal.ps1 stop
+.\deployLocal.ps1 restart
+```
+
+更新源码后先停止服务，再执行 `deploy`。主服务只监听 `127.0.0.1`。如需更换端口，用 PowerShell 给 `deploy`、`start`、`restart` 和 `status` 传入相同的 `-port 3100`。脚本只管理当前仓库的本机进程，已有配置开启多租户或设备互联时会中止启动。请勿让其他进程同时写入同一份 `data/`。详见[架构与数据流](./docs/development.md#项目结构)。
+
+#### Linux 服务器部署
+
 适用于直接在 Linux 服务器上运行 Web 与 Server。以下以 Ubuntu / Debian 为例，使用项目指定的 [Bun 1.4.5](https://bun.sh/docs/installation)。
 
 <details>
@@ -483,7 +516,7 @@ bun run start:server
 
 ### 4.4 访问与数据说明
 
-- 当前服务使用固定端口 `3000`，业务页面与 API 没有独立登录鉴权。服务器安装时，请通过防火墙或安全组限制 `3000` 端口的访问来源；公网访问需配置带认证的反向代理。
+- 独立服务默认使用端口 `3000`，可通过 `TOONFLOW_SERVER_PORT` 指定。独立模式没有统一的登录鉴权。直接运行时可用 `bun build/server/index.js --local` 将主服务绑定到本机。远程部署时请限制端口的访问来源，公网访问需配置带认证的反向代理。
 - 个人远程使用可在自己的电脑上执行 `ssh -N -L 3000:127.0.0.1:3000 用户名@服务器地址`，保持连接后打开 `http://127.0.0.1:3000`，无需将服务器的 `3000` 端口向公网开放。
 - 直接安装时，配置、插件与工作区默认保存在仓库的 `data/`；Docker 安装则保存在数据卷内的 `/app/data/`。迁移或备份时请完整保留。进入页面后选择服务器工作区内的 `myProject`，更多项目可在对应的 `workspaces/` 下创建子目录。
 - 两种安装方式均包含系统 FFmpeg。模型服务的 API Key 仍需在页面内配置。

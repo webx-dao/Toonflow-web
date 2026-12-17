@@ -79,7 +79,7 @@ bun run dev:plugins
 bun run dev
 ```
 
-打开 `http://localhost:5173`。独立 Server 默认监听 `3000`，Web 开发服务会代理 API 请求。`dev` 不会自动构建或同步插件，因此首次启动需要上面的 `dev:plugins` 步骤。
+执行 `bun run dev` 后打开 `http://localhost:3200/#/home`。Web 开发服务将 API 请求代理到 `3300` 端口。`dev` 不会自动构建或同步插件，因此首次启动需要上面的 `dev:plugins` 步骤。使用生产构建时请参考[本机部署](../README.md#windows-x64-本机部署)。
 
 ### 常用命令
 
@@ -91,8 +91,8 @@ bun run dev
 | `bun run dev:server` | 单独启动业务 Server。 |
 | `bun run dev:plugins` | 构建节点和工具，并同步到开发数据目录。 |
 | `bun run dev:desktop` | 同步开发插件、构建 Web，并启动桌面应用。 |
-| `bun run build` | 构建工具、Web、Server、MCP，并输出技能和提供方文件。 |
-| `bun run build:server` | 构建独立部署所需的节点、工具、Web、Server、MCP、技能和提供方，支持 Linux。 |
+| `bun run build` | 构建工具、文件扩展、Web、Server、MCP 和技能，不包含画布节点。 |
+| `bun run build:server` | 构建独立部署所需的节点、工具、文件扩展、Web、Server、MCP 和技能。 |
 | `bun run build:nodes` | 构建节点到 `build/nodes/`，不写入 `data/nodes/`。 |
 | `bun run build:tools` | 构建默认工具到 `build/tools/`，不写入 `data/tools/`；不包含可选的插件开发套件。 |
 | `bun run start:server` | 运行 `build/server/` 中已构建的服务。 |
@@ -141,7 +141,7 @@ const app = await createApp({ webRoot: "build/web", resolveModelRunner });
 
 后端环境变量 `TOONFLOW_CHANNEL` 选择渠道，默认 `toonflow`。新增渠道时，实现 `utils/channel/types.ts` 中的 `Channel`，在 `utils/channel/index.ts` 注册实例，然后设置对应的渠道名称并重启后端；前端和业务路由无需修改。未注册的渠道会明确报错，不会回退到其他渠道。
 
-鉴权请求使用服务端设置中保存的账号 Token，并核对前端携带的账号快照；渠道实例不保存可变 Token。供应商 TS 接口暂时返回空模型配置，真实接口就绪后替换 `Toonflow.getProviderSource`。
+鉴权请求使用服务端设置中保存的账号 Token，并核对前端携带的账号快照。渠道实例不保存可变 Token。内置供应商列表与源码由渠道的 `getVendors` 和 `getVendorSource` 按需获取，账号供应商通过 `getProviderSource` 获取。
 
 ### 多语言维护
 
@@ -156,10 +156,10 @@ const app = await createApp({ webRoot: "build/web", resolveModelRunner });
 
 ```sh
 bun run build:server
-bun run start:server
+bun build/server/index.js --local
 ```
 
-然后打开 `http://localhost:3000`。这套命令使用仓库根目录的默认 `data/`；服务首次启动会从构建产物初始化内置节点、工具、技能和提供方，保留已有插件文件。迁移到其他目录或机器时，需一并处理运行依赖、配置和工作区，不能只复制 `build/` 就视作完整安装。
+然后打开 `http://127.0.0.1:3000/#/home`。服务默认使用仓库根目录的 `data/`。内置节点和工具按应用版本同步，文件扩展按版本和内容摘要判断更新，技能首次安装后保留用户修改。迁移时应备份完整数据目录，在目标机器上重新安装锁定依赖并构建。单独复制 `build/` 会缺少运行依赖。
 
 独立 Server 采用单进程运行。桌面端复用同一个 `createApp`，在主进程监听系统分配的本机端口。目录选择、原生保存与桌面更新等接口仅由桌面宿主提供。
 
@@ -372,20 +372,68 @@ Windows x64 发布目录保留 `build/desktop/releases/<版本>/`；其他目标
 
 ### 项目结构
 
+仓库用 Bun Workspaces 管理五个应用。独立部署只需要一个 Bun 业务进程。浏览器从同一个地址加载静态资源并请求 API，运行时无需单独启动 Vite、桌面应用或更新服务。
+
+| 入口 | 职责与调用关系 |
+| --- | --- |
+| [Web 分流](../apps/web/src/main.ts) | 根据 URL 的 hash 选择门户或创作端。门户包含实验室介绍、创作引擎、校园、作品展示和会员页面。进入创作端后由 [studioMain.ts](../apps/web/src/studioMain.ts) 处理会话和挂载，普通创作流程初始化设置、Pinia 和路由。 |
+| [独立 Server](../apps/server/src/index.ts) | 定位数据与构建目录，调用一次 [createApp](../apps/server/src/app.ts)，启动监听、MCP 运行时、按配置启用的设备互联和自动化调度。 |
+| [桌面](../apps/desktop/src/index.ts) | Electrobun 复用业务应用，负责窗口、系统目录选择、保存和更新。[连接管理](../apps/desktop/src/connection.ts) 处理本机与远程主机切换。 |
+| [移动](../apps/mobile/src/server.ts) | 移动端内置服务复用业务应用，通过本机动态端口和移动端会话接入，也可连接远程主机。 |
+| [更新服务](../apps/updateServer/src/index.ts) | 独立分发更新资源，默认地址为 `127.0.0.1:8091`，不参与日常创作。 |
+
+#### 从访问页面到保存项目
+
+1. 门户位于 `/#/portal`。门户的登录流程进入 `/#/signIn`，连接渠道账号。独立部署可直接访问 `/#/home`，本地创作无需登录渠道账号。
+2. [首页](../apps/web/src/pages/home/index.vue) 提供项目、探索、素材库和白模预演入口。选定目录后先列出内容，空目录用独占写入创建 `画布1.json`。打开已有项目时，[工作区 Store](../apps/web/src/stores/workspace.ts) 用服务端返回的规范目录更新最近项目。
+3. [工作区](../apps/web/src/pages/workspace/index.vue) 在 `/#/workspace` 组合 Vue Flow 画布、文档和浮动 Agent。画布 JSON 以 `toonflowCanvas` 标识，保存节点、连线和视口。TrumanMap 节点用于三维布景、机位和预演。
+4. [useWorkspaceFiles](../apps/web/src/lib/workspaceFiles.ts) 统一调用 `/api/workspaces/files/*`。后端先由 [workspace](../apps/server/src/utils/workspace/index.ts) 判定授权目录，再由 [files.ts](../apps/server/src/utils/workspace/files.ts) 处理相对路径、真实路径和冲突锁。完整快照通过 `@toonflow/file` 原子写入。
+
+#### 生成与扩展
+
+| 功能 | 执行路径 |
+| --- | --- |
+| 路由和协议 | [core.ts](../apps/server/src/core.ts) 将 `routes/**/*.ts` 映射到 `/api`。Express 加载生成的路由表，另挂载 `/mcp`、`/a2a` 和静态 Web。普通 API 使用 Zod 和统一响应体，流式接口按协议发送事件。 |
+| 文本与媒体 | [nodeAi.ts](../packages/nodeScaffold/src/nodeAi.ts) 共用模型目录。文本走 `/api/ai/generate`。图片、视频、音频可先报价，再由 [媒体生成接口](../apps/server/src/routes/ai/media/generate.ts) 直接生成或按任务 ID 提交、查询和取消。FFmpeg 处理转码等本地操作，外部生成服务需要相应的供应商配置。 |
+| Agent | [对话入口](../apps/server/src/routes/agent.ts) 接收消息、附件、模型和画布工具上下文。[运行时](../apps/server/src/agent/runtime/index.ts) 管理会话、工具、技能和流式事件，页面桥接画布操作和用户问答。 |
+| 插件 | Node 扩展画布，Tool 扩展 Agent，Ext 扩展文件视图。三类插件各有脚手架，节点共享组件在 `nodeShared`。Node 和 Ext 可使用 `pluginServer` 提供临时 HTTP 或 WebSocket 服务。独立构建暂不安装内置团队。 |
+| 账号与模型 | [Channel](../apps/server/src/utils/channel/index.ts) 连接账号、市场、社区和供应商来源。独立配置存本机。多租户模式的 [gateway](../apps/server/src/utils/multiTenant/gateway.ts) 组合模型路由与计费，认证、数据库、管理界面分包维护。Drizzle 支持 SQLite 和 MySQL 8.0。当前发布版保留多租户开发提示，本机脚本不启用该模式。 |
+
+#### 数据与备份
+
+| 位置 | 内容 |
+| --- | --- |
+| `data/settings.json` | 全局设置、插件配置、Pinia 持久化的项目列表等，可能包含凭据。 |
+| `data/workspaces/<项目>/` | 服务器工作区。画布、文档和项目素材保存在项目目录，Agent 会话位于其 `.agent/sessions/` 下。 |
+| `data/assets/`、`data/mediaTasks/` | 全局素材和媒体任务。任务目录按工作区绝对路径计算哈希，移动项目后应核对任务关联。 |
+| `data/agentAutomations.json` | 已配置的自动化任务与调度状态。 |
+| `data/nodes/`、`tools/`、`ext/`、`skills/`、`ffmpeg/` | 数据目录下的插件、技能和媒体程序，按需创建。 |
+| `build/`、`work/` | 编译产物、本机启动日志与可选的本地 Bun。 |
+
+备份前保存编辑内容，等待后台任务完成并停止服务。完整保留 `data/` 和单独选用的外部项目目录。文件队列、画布连接和部分执行状态驻留在进程内，避免多个实例同时写同一工作区。
+
 ```text
 apps/
   web/                 Vue 页面、设置、工作区与画布
   server/              业务接口与 Agent 运行时，桌面共享此服务
   desktop/             Electrobun 入口、构建脚本与安装器
+  mobile/              移动端服务与原生应用
   updateServer/        独立更新文件服务器与发布脚本
 packages/
   assets/              共享图片与图标
   i18n/                多语言字典、运行时与文案抽取
   nodes/               内置画布节点
   nodeScaffold/        节点开发脚手架与运行时
+  nodeShared/          跨插件共享组件和业务逻辑
+  ext/                 文件扩展插件
+  extScaffold/         文件扩展脚手架
+  pluginServer/        Node、Ext 的 HTTP 和 WebSocket 能力
+  file/                统一文件原语、原子写入和路径队列
   tools/               Agent 工具插件
   toolScaffold/        工具开发脚手架与运行时
-  providers/           文本与媒体模型提供方
+  providers/           模型供应商类型契约
+  providerWeb/         共享供应商编辑表单
+  multiTenant/         账号、数据库、模型、计费、网关和管理界面等独立包
   skills/              Markdown 技能及附属资料
   mcp/                 MCP 服务与协议适配
   ffmpeg/              FFmpeg 能力
