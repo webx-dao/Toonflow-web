@@ -6,7 +6,7 @@
     "./browserCapabilities": "./src/lib/browserCapabilities.ts"
   },
   "scripts": {
-    "dev": "TOONFLOW_SERVER_PORT=3300 vite --host --port 3200 --strictPort",
+    "dev": "TOONFLOW_SERVER_PORT=3300 vite --host 127.0.0.1 --port 3200 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc"
