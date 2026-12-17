@@ -61,10 +61,17 @@ try {
       stopLocalServer $process
       return
     }
-    if (!(Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $port -OwningProcess $process.Id -ErrorAction SilentlyContinue)) {
-      throw "服务进程 $($process.Id) 未在 $url 监听，请确认 -port 参数。"
-    }
-    if ($action -in "start", "status") {
+    if ($action -eq "restart") {
+      # 重启本就要换进程，不能因为旧实例的端口与当前 -port 不同而中止。
+      stopLocalServer $process
+      $running = @()
+    } else {
+      # 端口来自环境变量，命令行中没有记录；同一进程还有内部服务端口，只能按指定端口核对。
+      $ports = @(Get-NetTCPConnection -State Listen -OwningProcess $process.Id -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort -Unique)
+      if (!$ports.Count) { throw "服务进程 $($process.Id) 已在运行但未监听端口，请查看 work\serverError.log。" }
+      if ($ports -notcontains $port) {
+        throw "服务进程 $($process.Id) 正在监听端口 $($ports -join '、')，与 -port $port 不一致。请按实际端口启动，或先 stop 后重新启动。"
+      }
       Write-Host "服务运行中，PID $($process.Id)  $studioUrl"
       if ($action -eq "start") { openLocalStudio }
       return
@@ -101,8 +108,6 @@ try {
   if ($action -eq "deploy") {
     & $bun run build:server
     if ($LASTEXITCODE -ne 0) { throw "生产构建失败，未启动服务。" }
-  } elseif ($action -eq "restart" -and $running.Count) {
-    stopLocalServer $process
   }
   $process = Start-Process -FilePath $bun -ArgumentList $serverArgs -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput "work\server.log" -RedirectStandardError "work\serverError.log"
