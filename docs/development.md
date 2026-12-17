@@ -6,7 +6,7 @@
 
 ## 🧩 插件与模型扩展
 
-通过“设置 → 插件市场”发现和管理节点、工具与技能；市场顶部可以直接打开 [网页版市场](https://api.toonflow.net/console/plugIn) 和 [开发者文档](https://qcn7xdsqgc4z.feishu.cn/docx/KNBNd9naqolsy6xjAOCcEAkqnRd)。市场使用“账号与余额”中登录的 Toonflow 账号。
+本机部署由超级管理员通过“设置 → 本地插件”管理节点、工具与技能。创作台使用[本机账号](./toonflowApi.md#本机独立部署)，不依赖 Toonflow 云端登录。
 
 | 扩展类型 | 用途 | 开发入口 |
 | --- | --- | --- |
@@ -384,7 +384,7 @@ Windows x64 发布目录保留 `build/desktop/releases/<版本>/`；其他目标
 
 #### 从访问页面到保存项目
 
-1. 门户位于 `/#/portal`。门户的登录流程进入 `/#/signIn`，连接渠道账号。独立部署可直接访问 `/#/home`，本地创作无需登录渠道账号。
+1. 本机部署从 `/#/home` 进入。前端在[启动阶段](../apps/web/src/bootstrap/multiTenant.ts)读取当前会话，未登录时显示[本机登录与注册页](../apps/web/src/pages/localLogin.vue)，登录成功后才加载创作设置和项目列表。
 2. [首页](../apps/web/src/pages/home/index.vue) 提供项目、探索、素材库和白模预演入口。选定目录后先列出内容，空目录用独占写入创建 `画布1.json`。打开已有项目时，[工作区 Store](../apps/web/src/stores/workspace.ts) 用服务端返回的规范目录更新最近项目。
 3. [工作区](../apps/web/src/pages/workspace/index.vue) 在 `/#/workspace` 组合 Vue Flow 画布、文档和浮动 Agent。画布 JSON 以 `toonflowCanvas` 标识，保存节点、连线和视口。TrumanMap 节点用于三维布景、机位和预演。
 4. [useWorkspaceFiles](../apps/web/src/lib/workspaceFiles.ts) 统一调用 `/api/workspaces/files/*`。后端先由 [workspace](../apps/server/src/utils/workspace/index.ts) 判定授权目录，再由 [files.ts](../apps/server/src/utils/workspace/files.ts) 处理相对路径、真实路径和冲突锁。完整快照通过 `@toonflow/file` 原子写入。
@@ -397,7 +397,7 @@ Windows x64 发布目录保留 `build/desktop/releases/<版本>/`；其他目标
 | 文本与媒体 | [nodeAi.ts](../packages/nodeScaffold/src/nodeAi.ts) 共用模型目录。文本走 `/api/ai/generate`。图片、视频、音频可先报价，再由 [媒体生成接口](../apps/server/src/routes/ai/media/generate.ts) 直接生成或按任务 ID 提交、查询和取消。FFmpeg 处理转码等本地操作，外部生成服务需要相应的供应商配置。 |
 | Agent | [对话入口](../apps/server/src/routes/agent.ts) 接收消息、附件、模型和画布工具上下文。[运行时](../apps/server/src/agent/runtime/index.ts) 管理会话、工具、技能和流式事件，页面桥接画布操作和用户问答。 |
 | 插件 | Node 扩展画布，Tool 扩展 Agent，Ext 扩展文件视图。三类插件各有脚手架，节点共享组件在 `nodeShared`。Node 和 Ext 可使用 `pluginServer` 提供临时 HTTP 或 WebSocket 服务。独立构建暂不安装内置团队。 |
-| 账号与模型 | [Channel](../apps/server/src/utils/channel/index.ts) 连接账号、市场、社区和供应商来源。独立配置存本机。多租户模式的 [gateway](../apps/server/src/utils/multiTenant/gateway.ts) 组合模型路由与计费，认证、数据库、管理界面分包维护。Drizzle 支持 SQLite 和 MySQL 8.0。当前发布版保留多租户开发提示，本机脚本不启用该模式。 |
+| 账号与模型 | 本机模式通过[账号中间件](../apps/server/src/utils/localAccounts/index.ts)确认登录身份，[用量模块](../apps/server/src/utils/localAccounts/usage.ts)处理额度检查，账号、会话、用量、工作区归属和个人界面状态由 [SQLite](../packages/multiTenant/db/local.ts) 持久化。各账号独立管理项目、画布、素材和快捷键，首位注册者承接原工作区。模型配置共享，由超管管理。独立的多租户模式使用 [gateway](../apps/server/src/utils/multiTenant/gateway.ts) 组合模型路由与计费，本机脚本不启用该模式。 |
 
 #### 数据与备份
 

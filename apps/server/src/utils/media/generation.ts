@@ -1,3 +1,4 @@
+import { meterMedia } from "@/utils/localAccounts/usage";
 import { t, translateMessage } from "@/lib/i18n";
 import { mkdir, readFile, realpath, stat, unlink } from "@toonflow/file";
 import { join, relative } from "node:path";
@@ -304,7 +305,8 @@ async function executeMedia(
     finish();
     if (!modelRouteCipher) finish = beginGeneration(provider);
     // 恢复只使用已保存的凭据，不重新读取参考文件、预处理或提交生成。
-    return provider.resumeTask(checkpoint.providerData);
+    const resume = () => provider.resumeTask!(checkpoint.providerData!);
+    return meterMedia(directory, task!.taskId, resume, true);
   };
   const written: string[] = [];
   const result: GeneratedMedia[] = [];
@@ -324,10 +326,13 @@ async function executeMedia(
       const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, readReference, signal);
       signal?.throwIfAborted();
       requireGenerationMode(task);
-      if (!modelRouteCipher) finish = beginGeneration(provider);
-      markSubmitted();
-      assets = type === "audio" ? await provider.generateAudio!(parameters as AudioRequest)
-        : type === "image" ? await provider.generateImage!(parameters as ImageRequest) : await provider.generateVideo!(parameters as VideoRequest);
+      assets = await meterMedia(directory, task?.taskId, () => {
+        if (!modelRouteCipher) finish = beginGeneration(provider);
+        markSubmitted();
+        if (type === "audio") return provider.generateAudio!(parameters as AudioRequest);
+        if (type === "image") return provider.generateImage!(parameters as ImageRequest);
+        return provider.generateVideo!(parameters as VideoRequest);
+      });
     }
     if (!Array.isArray(assets) || !assets.length) invalid("供应商未返回生成结果");
     if (checkpoint?.assetCount !== undefined && checkpoint.assetCount !== assets.length) invalid("恢复任务的结果数量发生变化");

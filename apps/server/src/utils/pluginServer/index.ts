@@ -45,7 +45,8 @@ export function createConnection(req: Request) {
   if (enabled && (!req.res?.locals.multiTenantWeb || !user)) throw Object.assign(new Error("请先登录元镜视界"), { status: 401 });
   const origin = getAppOrigin(req);
   const deviceToken = isMobileLinkRequest(req) ? req.get("x-toonflow-device-token") ?? "" : undefined;
-  const identity = user ? `${user.role}:${user.id}` : deviceToken ? `device:${digest(deviceToken)}` : `host:${origin}`;
+  const account = req.res?.locals.localAccount;
+  const identity = account ? `local:${account.id}` : user ? `${user.role}:${user.id}` : deviceToken ? `device:${digest(deviceToken)}` : `host:${origin}`;
   if (runtime.owners.size >= 128 || [...runtime.owners.values()].filter(owner => owner.identity === identity).length >= 8) {
     throw Object.assign(new Error("插件服务连接数量超过限制"), { status: 429 });
   }
@@ -112,6 +113,7 @@ async function authorizeConnection(req: Request, connectionId: string) {
   const tokenHash = Buffer.from(digest(token));
   const user = req.res?.locals.multiTenantUser as { id: string; role: string } | undefined;
   if (!owner || token.length !== 43 || !timingSafeEqual(tokenHash, Buffer.from(owner.tokenHash)) || owner.origin !== getAppOrigin(req)
+    || req.res?.locals.localAccount && owner.identity !== `local:${req.res.locals.localAccount.id}`
     || isEnabled() && (!user || `${user.role}:${user.id}` !== owner.identity)) {
     throw Object.assign(new Error("插件服务连接凭据无效"), { status: 403 });
   }

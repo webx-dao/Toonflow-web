@@ -1,7 +1,7 @@
 <template>
-  <section class="canvasShortcuts" aria-labelledby="canvasShortcutsTitle">
+  <section class="canvasShortcuts" :aria-labelledby="standalone ? undefined : 'canvasShortcutsTitle'">
     <div class="shortcutHeader">
-      <h3 id="canvasShortcutsTitle">画布快捷键</h3>
+      <h3 v-if="!standalone" id="canvasShortcutsTitle">画布快捷键</h3>
       <div class="shortcutActions">
         <el-dropdown trigger="click" @command="changeBindMode" @visibleChange="bindModeVisible = $event">
           <el-button text size="small" aria-label="快捷键绑定方式">
@@ -54,6 +54,7 @@ import { generalSettings, updateGeneralSettings } from "@/stores/settings";
 import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isShortcutAllowed, normalizeShortcut, type CanvasShortcutAction } from "@/lib/canvasShortcuts";
 import keyInput from "./keyInput.vue";
 
+defineProps<{ standalone?: boolean }>();
 const bindMode = ref<"listen" | "input">("listen");
 const bindModeVisible = ref(false);
 const resetKey = ref(0);
@@ -118,6 +119,7 @@ function resetShortcuts() {
     }
 
     .shortcutActions {
+      margin-left: auto;
       display: flex;
       align-items: center;
       gap: 4px;

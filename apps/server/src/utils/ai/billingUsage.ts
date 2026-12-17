@@ -1,3 +1,4 @@
+import { beginText } from "@/utils/localAccounts/usage";
 import { raceWithAbortSignal } from "@earendil-works/pi-ai/utils/abort";
 
 type TextBillingUsage = { input: number; output: number; cacheRead: number; cacheWrite: number };
@@ -45,7 +46,7 @@ function anthropicUsage(value: unknown): TextBillingUsage | undefined {
   return { input, output, cacheRead, cacheWrite };
 }
 
-async function readWireUsage(response: FetchResponse, protocol: string, signal?: AbortSignal): Promise<TextBillingUsage | undefined> {
+async function readWireUsage(response: FetchResponse, protocol: string, signal?: AbortSignal, onTotal?: (tokens: number) => void): Promise<TextBillingUsage | undefined> {
   const reader = response.body?.getReader();
   if (!reader) return;
   const decoder = new TextDecoder();
@@ -62,6 +63,12 @@ async function readWireUsage(response: FetchResponse, protocol: string, signal?:
   let anthropicOutput = false;
   let finished = false;
 
+  function reportedUsage(value: unknown, responses: boolean) {
+    const total = count(object(value)?.total_tokens);
+    if (onTotal && total !== undefined && complete) onTotal(total);
+    return openAiUsage(value, responses);
+  }
+
   const accept = (value: unknown, event = "") => {
     const item = object(value);
     if (!item) return;
@@ -73,16 +80,16 @@ async function readWireUsage(response: FetchResponse, protocol: string, signal?:
         if (!isJson) usage = undefined;
       }
       const raw = item.usage ?? choices.find(choice => choice.usage !== undefined)?.usage;
-      if (raw !== undefined) usage = openAiUsage(raw, false);
       if (isJson) complete = true;
+      if (raw !== undefined) usage = reportedUsage(raw, false);
       return;
     }
     const type = typeof item.type === "string" ? item.type : event;
     if (protocol === "openai-responses") {
       if (isJson || ["response.completed", "response.incomplete", "response.failed"].includes(type)) {
         const result = isJson ? object(item.response) ?? item : object(item.response);
-        usage = openAiUsage(result?.usage, true);
         complete = true;
+        usage = reportedUsage(result?.usage, true);
         ended = true;
       }
       return;
@@ -176,13 +183,26 @@ export function createBillingUsageTracker(protocol: string) {
         if (method !== "POST" || !path.endsWith(endpoint)) return request(input, init);
         submitted = true;
         rejected = false;
-        const response = await request(input, init);
+        const meter = beginText();
+        let response;
+        try { response = await request(input, init); }
+        catch (cause) { meter?.release(); throw cause; }
         rejected = !response.ok;
         if (response.ok) {
           const signal = init?.signal === undefined ? inputRequest?.signal : init.signal;
-          try { observations.push(readWireUsage(response.clone(), protocol, signal ?? undefined).catch(() => undefined)); }
-          catch { observations.push(Promise.resolve(undefined)); }
-        }
+          let observation: Promise<TextBillingUsage | undefined>;
+          let reported: number | undefined;
+          try { observation = readWireUsage(response.clone(), protocol, signal ?? undefined, meter ? value => { reported = value; } : undefined); }
+          catch { observation = Promise.resolve(undefined); }
+          if (meter) {
+            observation = observation.then(usage => {
+              meter.record(reported ?? (usage && usage.input + usage.output + usage.cacheRead + usage.cacheWrite));
+              return usage;
+            }).finally(meter.release);
+            void observation.catch(error => console.error("记录文字 token 失败", error));
+          }
+          observations.push(observation);
+        } else meter?.release();
         return response;
       }, request);
     },

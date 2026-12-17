@@ -1,10 +1,11 @@
+import { localDeployment } from "@/lib/localDeployment";
 import { resolve } from "node:path";
 import { createApp } from "./app";
 import { appVersion } from "../../../appVersion";
 
 const startTime = Date.now();
 const realPort = Number(process.env.TOONFLOW_SERVER_PORT || 3000);
-const host = process.argv.includes("--local") ? "127.0.0.1" : undefined;
+const host = localDeployment ? "127.0.0.1" : undefined;
 if (!Number.isInteger(realPort) || realPort < 1 || realPort > 65535) throw new Error("TOONFLOW_SERVER_PORT 必须是 1–65535 之间的整数");
 // 源码位于 apps/server/src，生产构建位于 build/server，均从文件位置定位根目录。
 const fromSource = import.meta.path.endsWith(".ts");

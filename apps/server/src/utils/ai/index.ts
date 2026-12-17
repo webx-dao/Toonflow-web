@@ -1,3 +1,4 @@
+import { localDeployment } from "@/lib/localDeployment";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
@@ -18,6 +19,9 @@ export { fetchProviderModels } from "@/utils/ai/models";
 export { accountProviderSchema, getAccountProvider, getAccountToken, getConfiguredProviders, getModelLimits, getModelReasoning, providerSchema, reasoningEffortsSchema } from "@/utils/ai/provider";
 
 export async function getConfiguredModel(providerId: string, modelId: string) {
+  if (localDeployment && providerId.toLowerCase() === "toonflow") {
+    throw Object.assign(new Error("本机部署已关闭账号供应商，请重新选择文本模型"), { status: 410 });
+  }
   const execution = modelGateway.enabled() ? await modelGateway.resolve("text", providerId, modelId) : undefined;
   const resolved = execution?.upstream;
   const parsed = providerSchema.safeParse(resolved?.provider ?? getConfiguredProviders().find(item => item?.id === providerId));
@@ -204,7 +208,7 @@ export function streamAi(
   };
   const usageTracker = createBillingUsageTracker(provider.protocol);
   const files = createFileTransport({ ...provider, apiUrl: baseUrl }, {
-    signal, ...(configured.route ? { fetch: usageTracker.fetch(globalThis.fetch) } : {}),
+    signal, ...(configured.route || localDeployment ? { fetch: usageTracker.fetch(globalThis.fetch) } : {}),
   });
   const requestContext = configured.route ? {
     ...context,

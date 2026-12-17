@@ -1,13 +1,7 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 
-function openStudio() {
+export function openStudio() {
   window.location.hash = "#/home";
-  window.location.reload();
-  return false;
-}
-
-export function openStudioLogin() {
-  window.location.hash = "#/signIn";
   window.location.reload();
   return false;
 }
@@ -83,7 +77,7 @@ const router = createRouter({
     },
     // 这些入口由守卫切换到创作应用，门户自身不渲染视图。
     { path: "/login", name: "login", components: {}, beforeEnter: openStudio },
-    { path: "/signIn", components: {}, beforeEnter: openStudioLogin },
+    { path: "/signIn", components: {}, beforeEnter: openStudio },
     { path: "/home", components: {}, beforeEnter: openStudio },
     { path: "/workspace", components: {}, beforeEnter: openStudio },
   ],

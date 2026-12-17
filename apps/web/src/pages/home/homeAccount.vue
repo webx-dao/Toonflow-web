@@ -1,5 +1,8 @@
 <template>
   <div class="homeAccount" :class="{ collapsed }">
+    <el-button v-if="!publicWeb && !localAccount" text :icon="IconSettings" title="设置" aria-label="设置" @click="emit('openSettings')">
+      <span v-if="!collapsed">设置</span>
+    </el-button>
     <el-dropdown v-if="loggedIn" class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand">
       <button class="accountTrigger" type="button" :aria-label="accountName" :title="accountName" aria-haspopup="menu">
         <span class="accountInfo">
@@ -9,12 +12,24 @@
       </button>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item v-if="setupEntry" class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
+          <el-dropdown-item v-if="canOpenSettings" class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
+          <el-dropdown-item v-else-if="localAccount" class="accountMenuItem" :icon="IconChartBar" command="usage">我的用量</el-dropdown-item>
+          <el-dropdown-item v-if="localAccount && !localAccount.admin" class="accountMenuItem" :icon="IconKeyboard" command="shortcuts">画布快捷键</el-dropdown-item>
+          <el-dropdown-item v-if="localAccount" class="accountMenuItem" :icon="IconKey" command="password">修改密码</el-dropdown-item>
           <el-dropdown-item class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
-    <el-badge v-if="updateDownloading || hasDesktopUpdate" class="updateBadge" isDot :hidden="updateDownloading">
+    <el-dialog v-if="usageVisible" v-model="usageVisible" title="我的用量" width="min(520px, 92vw)" alignCenter appendToBody>
+      <accountPanel :visible="usageVisible" personal />
+    </el-dialog>
+    <el-dialog v-if="shortcutsVisible" v-model="shortcutsVisible" title="画布快捷键" width="min(900px, 94vw)" alignCenter appendToBody>
+      <el-scrollbar maxHeight="72vh">
+        <canvasShortcuts standalone />
+      </el-scrollbar>
+    </el-dialog>
+    <accountPassword v-if="passwordVisible" @close="passwordVisible = false" />
+    <el-badge v-if="canOpenSettings && (updateDownloading || hasDesktopUpdate)" class="updateBadge" isDot :hidden="updateDownloading">
       <el-button v-if="updateDownloading" class="updateButton" type="primary" plain size="small" loading title="正在下载" aria-label="正在下载" @click="emit('openUpdate')">
         <span class="updateLabel">{{ updatePercentage === undefined ? "正在下载" : `${updatePercentage}%` }}</span>
       </el-button>
@@ -24,20 +39,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { localAccount } from "@/stores/localAccount";
+import { computed, defineAsyncComponent, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { IconDownload, IconLogout, IconSettings } from "@tabler/icons-vue";
+import { IconChartBar, IconDownload, IconKey, IconKeyboard, IconLogout, IconSettings } from "@tabler/icons-vue";
 import { translate } from "@toonflow/i18n/vue";
-import type { Login } from "@toonflow/server/channel";
 import http from "@/lib/http";
-import { saveSettings, settings, toonflowAccountToken } from "@/stores/settings";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
+import { canOpenSettings } from "@/stores/settings";
 import { desktopUpdateAction, desktopUpdateSnapshot, hasDesktopUpdate } from "@/stores/desktopUpdate";
 
 defineProps<{ collapsed: boolean }>();
 const emit = defineEmits<{ openSettings: []; openUpdate: [] }>();
-const loggedIn = computed(() => publicWeb.value ? !!currentUser.value : !!toonflowAccountToken.value);
-const accountName = computed(() => (publicWeb.value ? currentUser.value?.userName : (settings.value.toonflowAccount as Partial<Login> | null)?.info?.userName) || translate("未登录"));
+const accountPanel = defineAsyncComponent(() => import("@/components/settings/panels/localAccount.vue"));
+const canvasShortcuts = defineAsyncComponent(() => import("@/components/settings/panels/general/canvasShortcuts.vue"));
+const accountPassword = defineAsyncComponent(() => import("@/components/accountPassword.vue"));
+const usageVisible = ref(false);
+const shortcutsVisible = ref(false);
+const passwordVisible = ref(false);
+const loggedIn = computed(() => !!localAccount.value || (publicWeb.value && !!currentUser.value));
+const accountName = computed(() => localAccount.value?.userName || currentUser.value?.userName || translate("未登录"));
 const updateDownloading = computed(() => desktopUpdateAction.value === "download"
   || (!!desktopUpdateSnapshot.value?.updating && !desktopUpdateSnapshot.value.updateReady));
 const updatePercentage = computed(() => {
@@ -45,32 +66,6 @@ const updatePercentage = computed(() => {
   return progress?.total ? Math.min(100, Math.floor(progress.received / progress.total * 100)) : undefined;
 });
 const loggingOut = ref(false);
-const setupEntryKey = "toonflowSetupEntry";
-const setupEntry = ref(false);
-
-const setupEntryToken = "asdf";
-
-function setupRequested() {
-  const hashQuery = new URLSearchParams(location.hash.split("?")[1] ?? "");
-  const searchQuery = new URLSearchParams(location.search);
-  return hashQuery.get("setup") === setupEntryToken || searchQuery.get("setup") === setupEntryToken;
-}
-
-function syncSetupEntry(event?: Event) {
-  if (setupRequested()) sessionStorage.setItem(setupEntryKey, setupEntryToken);
-  else if (!event || event.type === "pageshow") sessionStorage.removeItem(setupEntryKey);
-  setupEntry.value = sessionStorage.getItem(setupEntryKey) === setupEntryToken;
-}
-
-syncSetupEntry();
-onMounted(() => {
-  window.addEventListener("hashchange", syncSetupEntry);
-  window.addEventListener("pageshow", syncSetupEntry);
-});
-onUnmounted(() => {
-  window.removeEventListener("hashchange", syncSetupEntry);
-  window.removeEventListener("pageshow", syncSetupEntry);
-});
 
 function openPortal() {
   window.location.hash = "#/portal";
@@ -79,6 +74,9 @@ function openPortal() {
 
 function handleCommand(command: string) {
   if (command === "settings") emit("openSettings");
+  if (command === "usage" && localAccount.value) usageVisible.value = true;
+  if (command === "shortcuts" && localAccount.value && !localAccount.value.admin) shortcutsVisible.value = true;
+  if (command === "password" && localAccount.value) passwordVisible.value = true;
   if (command === "logout") void logout();
 }
 
@@ -86,15 +84,9 @@ async function logout() {
   if (loggingOut.value) return;
   loggingOut.value = true;
   try {
-    if (publicWeb.value) {
-      await http({ method: "POST", url: "/api/multiTenant/user/logout" });
-    } else {
-      const token = toonflowAccountToken.value;
-      const saved = await saveSettings(() => toonflowAccountToken.value === token ? { toonflowAccount: null } : undefined);
-      if (!saved) return;
-    }
-    sessionStorage.removeItem(setupEntryKey);
-    openPortal();
+    await http({ method: "POST", url: localAccount.value ? "/api/localAccounts/logout" : "/api/multiTenant/user/logout" });
+    if (localAccount.value) window.location.reload();
+    else openPortal();
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : translate("退出登录失败"));
     loggingOut.value = false;

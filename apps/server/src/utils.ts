@@ -1,3 +1,4 @@
+import * as localAccounts from "@/utils/localAccounts";
 import * as assets from "@/utils/assets";
 import * as browser from "@/utils/browser";
 import * as singleAgent from "@/utils/singleAgent";
@@ -45,6 +46,7 @@ import * as multiTenant from "@/utils/multiTenant";
 import * as pluginServer from "@/utils/pluginServer";
 
 export default {
+  localAccounts,
   assets,
   browser,
   singleAgent,

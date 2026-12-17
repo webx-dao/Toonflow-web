@@ -1,3 +1,4 @@
+import { meterMedia } from "@/utils/localAccounts/usage";
 import { z } from "zod";
 import { loadMediaProviderSource, replaceMediaProviderModels } from "@/utils/media/provider";
 import { t, translateError } from "@/lib/i18n";
@@ -117,7 +118,8 @@ export async function runProviderSource(
     if (!method) throw new Error("供应商没有实现此模型的媒体生成方法");
     const prompt = request[model.type === "audio" ? "text" : "prompt"];
     if (typeof prompt !== "string" || !prompt.trim()) throw new Error("请输入提示词");
-    const assets = await method.call(provider, request as unknown as ImageRequest & VideoRequest & AudioRequest);
+    const generate = () => method.call(provider, request as unknown as ImageRequest & VideoRequest & AudioRequest);
+    const assets = await meterMedia("", undefined, generate);
     signal.throwIfAborted();
     if (!Array.isArray(assets) || !assets.length) throw new Error("供应商未返回媒体数组");
     let size = 0;

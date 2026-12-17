@@ -11,6 +11,16 @@
       <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
       <ffmpegRequired v-if="currentUser?.role !== 'user'" />
       <desktopQuit v-if="actualPlatform.isDesktop" />
+      <el-dialog v-if="localAccount && sessionIssue" :modelValue="true" width="min(440px, 94vw)" alignCenter appendToBody
+        :title="sessionIssue === 'expired' ? '登录已失效' : '账号或权限已变更'"
+        :closeOnClickModal="false" :closeOnPressEscape="false" :showClose="false">
+        <template v-if="sessionIssue !== 'expired'">
+          <p v-if="sessionIssue === 'role'">账号权限已调整，请刷新页面加载最新设置。刷新会丢失未保存的修改。</p>
+          <p v-else>当前页面仍属于 {{ localAccount.userName }}。请在原标签页切回该账号，或刷新以使用新账号。刷新会丢失未保存的修改。</p>
+          <el-button @click="reloadPage">刷新页面</el-button>
+        </template>
+        <localLogin v-else resume />
+      </el-dialog>
       <updateBox
         v-if="updateBoxBuild && !installFailure"
         v-model="updateBoxVisible"
@@ -30,11 +40,10 @@
               <dd><strong>{{ installFailure.targetVersion ? `v${installFailure.targetVersion}` : "未知版本" }}</strong><code>{{ installFailure.targetHash || "构建标识未知" }}</code></dd>
             </div>
           </dl>
-          <p class="failureHint">请前往 GitHub 最新发布页或官网 toonflow.net，选择适合当前系统的完整安装包，关闭客户端后重新安装。</p>
+          <p class="failureHint">请前往 GitHub 最新发布页，选择适合当前系统的完整安装包，关闭客户端后重新安装。</p>
         </div>
         <template #footer>
           <el-button @click="installFailureVisible = false">稍后</el-button>
-          <el-button tag="a" href="https://toonflow.net" target="_blank" rel="noopener noreferrer">前往官网</el-button>
           <el-button tag="a" type="primary" :href="installFailure.downloadUrl" target="_blank" rel="noopener noreferrer">前往下载页</el-button>
         </template>
       </el-dialog>
@@ -57,6 +66,8 @@ import { uiSettings } from "@/stores/settings";
 import { desktopUpdateSnapshot, stopDesktopUpdateObservation } from "@/stores/desktopUpdate";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
+import { localAccount, registerLocalSession, sessionIssue } from "@/stores/localAccount";
+const localLogin = defineAsyncComponent(() => import("@/pages/localLogin.vue"));
 const loadingPage = defineAsyncComponent(() => import("@/components/loadingPage.vue"));
 const generationCostDialog = defineAsyncComponent(() => import("@/components/generationCostDialog.vue"));
 import { useMediaCostReminder } from "@/lib/mediaCostReminder";
@@ -68,6 +79,8 @@ import { useUpdateBox } from "@/components/updateBox/useUpdateBox";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
 if (currentUser.value?.role !== "user") useMcpControl();
+if (localAccount.value) onBeforeUnmount(registerLocalSession());
+function reloadPage() { window.location.reload(); }
 const workspaceStore = useWorkspaceStore();
 const costPrompt = useMediaCostReminder();
 

@@ -1,3 +1,4 @@
+import { localDeployment } from "@/lib/localDeployment";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import { getSupportedThinkingLevels, type KnownApi, type Model, type ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { defaultThinkingLevels, thinkingLevels, type ThinkingLevel } from "@/lib/modelReasoning";
@@ -54,14 +55,16 @@ export const accountProviderSchema = providerSchema.extend({
 });
 
 export function getAccountToken() {
+  if (localDeployment) return "";
   const account = conf.get("settings", {}).toonflowAccount as { token?: unknown } | null | undefined;
   return typeof account?.token === "string" ? account.token.trim() : "";
 }
 
 export function getAccountProvider() {
   const accountToken = getAccountToken();
+  if (!accountToken) return;
   const parsed = accountProviderSchema.safeParse(conf.get("settings", {}).toonflowProvider);
-  return accountToken && parsed.success && parsed.data.token ? { ...parsed.data, apiKey: parsed.data.token } : undefined;
+  return parsed.success && parsed.data.token ? { ...parsed.data, apiKey: parsed.data.token } : undefined;
 }
 
 export function getConfiguredProviders() {

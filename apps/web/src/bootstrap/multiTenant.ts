@@ -1,3 +1,4 @@
+import { localAccount, type LocalAccount } from "@/stores/localAccount";
 import { createApp, h, type App } from "vue";
 import { ElConfigProvider } from "element-plus";
 import { elementLocales } from "@toonflow/i18n/elementPlus";
@@ -11,13 +12,17 @@ import { currentUser, publicWeb, hostWeb } from "@/stores/multiTenant";
 export async function initializeMultiTenant(): Promise<{ session: UserSession; app: App<Element> | undefined }> {
   const hostWindow = window as Window & { toonflowHostReady?: Promise<void> };
   await hostWindow.toonflowHostReady;
-  const session = await http<UserSession>({ method: "GET", url: "/api/multiTenant/user/session", headers: { "Accept-Language": locale.value } });
+  const session = await http<UserSession & { localAccount?: LocalAccount | null }>({ method: "GET", url: "/api/multiTenant/user/session", headers: { "Accept-Language": locale.value } });
   currentUser.value = session.user;
   publicWeb.value = session.publicWeb;
   hostWeb.value = session.host;
   let app: App<Element> | undefined;
 
-  if (session.publicWeb && !session.user) {
+  localAccount.value = session.localAccount ?? null;
+  if (session.localAccount === null) {
+    const { default: localLogin } = await import("@/pages/localLogin.vue");
+    app = createApp(localLogin);
+  } else if (session.publicWeb && !session.user) {
     const [{ default: userWeb }, { default: authBackdrop }] = await Promise.all([
       import("@toonflow/multi-tenant-user-web"), import("@/pages/hello/bg.vue"),
     ]);

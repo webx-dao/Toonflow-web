@@ -1,3 +1,5 @@
+import { observeMediaUsage } from "@/utils/localAccounts/usage";
+import { localDeployment } from "@/lib/localDeployment";
 import { t, translateMessage, validationOptions } from "@/lib/i18n";
 
 import { createHash } from "node:crypto";
@@ -433,6 +435,7 @@ async function readProvider(path: string, fileName: string) {
 }
 
 export async function getMediaProvider(id: string) {
+  if (localDeployment && id.toLowerCase() === "toonflow") invalid("本机部署已关闭账号供应商，请重新选择媒体模型", 410);
   if (!providerIdSchema.safeParse(id).success) invalid("供应商 ID 无效");
   const path = await directory();
   if (!path) invalid("请先在媒体模型设置中添加供应商", 404);
@@ -458,7 +461,7 @@ export async function listMediaProviders() {
   const path = await directory();
   if (!path) return [];
   const files = await readdir(path, { withFileTypes: true });
-  return Promise.all(files.filter(file => file.isFile() && mediaProviderFileSchema.safeParse(file.name).success)
+  return Promise.all(files.filter(file => (!localDeployment || file.name.toLowerCase() !== "toonflow.ts") && file.isFile() && mediaProviderFileSchema.safeParse(file.name).success)
     .sort((left, right) => left.name.localeCompare(right.name)).map(async file => {
       let current = { fileName: file.name, id: file.name.slice(0, -3), source: "", revision: "" };
       try {
@@ -627,6 +630,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
   saveTaskData?: (data: ProviderTaskData) => Promise<void>, platformAccount = false) {
   signal?.throwIfAborted();
   const { id, value, terminal } = parseProvider(source);
+  if (localDeployment && id.toLowerCase() === "toonflow") invalid("本机部署已关闭账号供应商", 410);
   if (platformAccount && id !== "toonflow") invalid("账号媒体供应商 ID 必须为 toonflow", 403);
   if (id === "toonflow") {
     if (!platformAccount) {
@@ -717,8 +721,15 @@ export async function loadMediaProviderSource(source: string, config: Record<str
           if (!response.ok) failure = { status: response.status, message: await responseErrorMessage(response, provider.config) };
           else {
             const readJson = response.json;
+            const readText = response.text;
+            Object.assign(response, { text: async function(this: Response) {
+              const text = await readText.call(this);
+              observeMediaUsage(text);
+              return text;
+            } });
             Object.assign(response, { json: async function(this: Response) {
               const result = await readJson.call(this);
+              observeMediaUsage(result);
               if (this === response && requestId === requestCount && !overlappingRequests && result && typeof result === "object") {
                 const data = result as Record<string, unknown>;
                 const states = [data, data.data, data.task].filter((item): item is Record<string, unknown> => !!item && typeof item === "object");

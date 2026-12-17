@@ -107,6 +107,7 @@ import mentionThumbnail from "@/components/agent/mentionThumbnail.vue";
 import { startAssetDrag } from "../canvasDrop";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { generalSettings } from "@/stores/settings";
+import { assetUrl } from "@/stores/localAccount";
 import assetMenu from "./assetMenu.vue";
 import assetBrowser from "./assetBrowser.vue";
 import { useMediaPreview } from "@toonflow/node-shared/mediaPreview";
@@ -146,10 +147,6 @@ const { src: mediaSrc, preparing, error: previewError, handleError, handleLoaded
 watch(previewError, error => { if (error && previewAsset.value?.kind === "image") ElMessage.error(error); });
 let loadRequest = 0;
 onBeforeUnmount(() => { loadRequest++; });
-
-function assetUrl(path: string) {
-  return `/api/assets/read?path=${encodeURIComponent(path)}`;
-}
 
 function mediaKind(entry: AssetEntry) {
   if (entry.type !== "file" || entry.draft) return;

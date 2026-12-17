@@ -4,6 +4,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import conf from "@/utils/conf";
 import { getMobileLinkConfig, isMobileLinkRequest } from "@/utils/mobileLink";
 import { getRuntimePlatform } from "@/lib/platform";
+import { accounts, current, enabled } from "@/utils/localAccounts";
 
 export function isLocalHostRequest(req: Request) {
   if (isMobileLinkRequest(req) || req.res?.locals.multiTenantWeb || req.res?.locals.multiTenantUser?.role === "user") return false;
@@ -19,17 +20,35 @@ export async function getWorkspaceRoot(req: Request) {
   if (user?.role === "user" && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(user.id)) {
     throw Object.assign(new Error("账号工作区身份无效"), { status: 403 });
   }
-  let root = await realpath(dirname(conf.path));
-  const parts = user?.role === "user" ? ["multiTenant", "workspaces", user.id] : ["workspaces"];
+  if (user?.role === "user") return checkedDirectory(["multiTenant", "workspaces", user.id]);
+  return accountDirectory("workspaces");
+}
+
+export async function accountDirectory(kind?: "assets" | "workspaces") {
+  const parts: string[] = [];
+  if (enabled()) {
+    const id = current()?.id;
+    if (!id || !/^[a-f0-9-]{36}$/i.test(id)) throw Object.assign(new Error("请先登录本机账号"), { status: 401 });
+    // 原工作区本身也可能是项目。新账号必须在其外部建目录，超管同样受限。
+    if (id !== accounts().legacyOwner()) parts.push("localUsers", id);
+  }
+  if (kind) parts.push(kind);
+  return checkedDirectory(parts);
+}
+
+async function checkedDirectory(parts: string[]) {
+  let root = dirname(conf.path);
   for (const part of parts) {
     const path = resolve(root, part);
-    try { await mkdir(path, { mode: 0o700 }); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
-    const info = await lstat(path);
+    const info = await lstat(path).catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      try { await mkdir(path, { mode: 0o700 }); }
+      catch (cause) { if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause; }
+      return lstat(path);
+    });
     if (!info.isDirectory() || info.isSymbolicLink()) throw Object.assign(new Error("工作区目录必须是普通目录"), { status: 403 });
     const actual = await realpath(path);
-    const offset = relative(root, actual);
-    if (offset === ".." || offset.startsWith(`..${sep}`) || isAbsolute(offset)) {
+    if (relative(path, actual)) {
       throw Object.assign(new Error("只能访问当前账号的工作区"), { status: 403 });
     }
     root = actual;
@@ -48,7 +67,7 @@ export async function resolveWorkspace(req: Request, path: string) {
   if (!isAbsolute(path)) throw Object.assign(new Error("工作目录必须是绝对路径"), { status: 400 });
   const user = req.res?.locals.multiTenantUser;
   if (req.res?.locals.multiTenantWeb && !user) throw Object.assign(new Error("请先登录元镜视界"), { status: 401 });
-  const userRoot = user?.role === "user" ? await getWorkspaceRoot(req) : null;
+  const userRoot = user?.role === "user" || req.res?.locals.localAccount ? await getWorkspaceRoot(req) : null;
   if (userRoot) {
     const offset = relative(userRoot, resolve(path));
     if (offset === ".." || offset.startsWith(`..${sep}`) || isAbsolute(offset)) {
@@ -68,12 +87,12 @@ export async function resolveWorkspace(req: Request, path: string) {
       throw Object.assign(new Error("不能使用应用安装目录作为工作目录，请选择其他文件夹"), { status: 400 });
     }
   }
-  if (user?.role === "admin") return directory;
   if (userRoot) {
     const offset = relative(userRoot, directory);
     if (offset !== ".." && !offset.startsWith(`..${sep}`) && !isAbsolute(offset)) return directory;
     throw Object.assign(new Error("只能访问当前账号的工作区"), { status: 403 });
   }
+  if (user?.role === "admin") return directory;
   if (getRuntimePlatform().local && isLocalWorkspaceRequest(req)) return directory;
 
   if (isMobileLinkRequest(req)) {

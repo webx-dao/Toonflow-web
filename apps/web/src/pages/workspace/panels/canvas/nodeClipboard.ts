@@ -1,6 +1,7 @@
 import type { Edge, GraphEdge, GraphNode, Node } from "@vue-flow/core";
 import { isNodeOutput } from "@toonflow/nodes-scaffold/values";
 import { writeClipboardText } from "@/lib/clipboard";
+import { localAccount } from "@/stores/localAccount";
 
 export const nodeClipboardCommand = /^toonflow:paste-node:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -23,7 +24,8 @@ async function accessClipboard(entry?: ClipboardEntry) {
       const transaction = database.transaction("nodes", entry ? "readwrite" : "readonly");
       const store = transaction.objectStore("nodes");
       // ACT: 只保留最近一次快照；旧命令失效，不累计复制历史。
-      const request = entry ? store.put(entry, "latest") : store.get("latest");
+      const key = localAccount.value?.id ?? "latest";
+      const request = entry ? store.put(entry, key) : store.get(key);
       transaction.oncomplete = () => resolve(entry ?? request.result);
       transaction.onabort = () => reject(transaction.error ?? new Error("节点剪贴数据读写失败"));
     });

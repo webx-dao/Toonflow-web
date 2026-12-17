@@ -112,7 +112,7 @@ export default Router().post("/", validateFields(inputSchema.shape), async (req,
     }
     const message = await stream.result();
     hasOutput ||= message.content.some(part => part.type === "toolCall" || part.type === "text" && !!part.text || part.type === "thinking" && !!part.thinking);
-    const usage = configured.route ? await stream.billingUsage() : undefined;
+    const usage = configured.route || u.localAccounts.current() ? await stream.billingUsage() : undefined;
     return { value: { message, usage }, outcome: usage ? { kind: "usage", usage } as const : { kind: "unknown" } as const };
   }
   const failure = (): ModelOutcome => !stream?.upstreamSubmitted() ? { kind: "notSubmitted" }

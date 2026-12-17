@@ -128,6 +128,7 @@ declare module 'vue' {
     IconLayoutSidebarLeftExpand: typeof import('@tabler/icons-vue')['IconLayoutSidebarLeftExpand']
     IconLibraryPhoto: typeof import('@tabler/icons-vue')['IconLibraryPhoto']
     IconLoader2: typeof import('@tabler/icons-vue')['IconLoader2']
+    IconMoon: typeof import('@tabler/icons-vue')['IconMoon']
     IconMovie: typeof import('@tabler/icons-vue')['IconMovie']
     IconMusic: typeof import('@tabler/icons-vue')['IconMusic']
     IconPhoto: typeof import('@tabler/icons-vue')['IconPhoto']

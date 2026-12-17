@@ -16,7 +16,9 @@ export default router.get("/", validateFields({
   if (!timingSafeEqual(Buffer.from(token), Buffer.from(u.workspaceFile.signFileLink(directory, path)))) {
     throw Object.assign(new Error("文件不存在"), { status: 404 });
   }
-  const file = await u.workspaceFile.resolveWorkspacePath(directory, path);
+  const file = res.locals.localAccount
+    ? await u.workspaceFile.resolveWorkspaceFile(req, directory, path)
+    : await u.workspaceFile.resolveWorkspacePath(directory, path);
   if (!(await lstat(file.path)).isFile()) throw Object.assign(new Error("只能读取文件"), { status: 400 });
   res.set("Cache-Control", "no-store");
   await sendFile(res, file.path, { dotfiles: "allow" }, err => { if (err) next(err); });

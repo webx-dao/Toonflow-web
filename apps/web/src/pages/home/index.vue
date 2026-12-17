@@ -39,7 +39,6 @@
         <el-main class="pageContent">
           <homePage v-show="activeSection === 'home'" :active="activeSection === 'home' && !settingsVisible" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
           <projectsPage v-if="loadedSections.has('projects')" v-show="activeSection === 'projects'" :disabled="creating || opening" :loading="creating || !!relocationPicker?.selecting" @create="createProject()" @open="openProject" />
-          <explorePage v-if="loadedSections.has('explore')" v-show="activeSection === 'explore'" :scrollElement="pageScroll?.wrapRef" />
           <trumanMapPage v-if="loadedSections.has('trumanMap')" v-show="activeSection === 'trumanMap'" />
         </el-main>
       </div>
@@ -57,10 +56,11 @@ import axios from "axios";
 import { computed, defineAsyncComponent, onUnmounted, provide, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconCompass, IconFolder } from "@tabler/icons-vue";
+import { IconHome, IconFolder } from "@tabler/icons-vue";
 const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
+import { canOpenSettings } from "@/stores/settings";
 import { applyTheme, isDark } from "@/lib/appearance";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
@@ -69,7 +69,6 @@ import homeAccount from "./homeAccount.vue";
 import homePage from "./pages/home/index.vue";
 
 const projectsPage = defineAsyncComponent(() => import("./pages/projects/index.vue"));
-const explorePage = defineAsyncComponent(() => import("./pages/explore/index.vue"));
 const assetsPage = defineAsyncComponent(() => import("./pages/assets/index.vue"));
 const trumanMapPage = defineAsyncComponent(() => import("./pages/trumanMap/index.vue"));
 const settings = defineAsyncComponent(() => import("@/components/settings/index.vue"));
@@ -85,7 +84,6 @@ const activeSection = ref("home");
 const homeSections = [
   { id: "home", label: "首页", icon: IconHome },
   { id: "projects", label: "项目", icon: IconFolder },
-  { id: "explore", label: "探索", icon: IconCompass },
 ];
 const router = useRouter();
 const pageLifetime = new AbortController();
@@ -123,6 +121,7 @@ function showSection(section: string) {
 }
 
 function openSettingsPanel(id = "") {
+  if (!canOpenSettings.value) return;
   if (id && settingsDialog.value) {
     if (!settingsDialog.value.openPanel(id)) ElMessage.warning("当前设备不支持该设置项");
     return;

@@ -8,7 +8,10 @@ import { validateFields } from "@/lib/middleware";
 
 const router = Router();
 
-export default router.get("/", validateFields({ path: z.string().min(1).max(4096), download: z.literal("true").optional() }, "query"), async (req, res, next) => {
+export default router.get("/", validateFields({ path: z.string().min(1).max(4096), download: z.literal("true").optional(), account: z.uuid().optional() }, "query"), async (req, res, next) => {
+  if (req.query.account && req.query.account !== u.localAccounts.current()?.id) {
+    throw Object.assign(new Error("账号已切换，请刷新页面"), { status: 409 });
+  }
   const root = await u.assets.getAssetsDirectory();
   const { directory, path } = await u.workspaceFile.resolveWorkspacePath(root, req.query.path as string);
   u.workspaceFile.protectWorkspaceRoot(directory, path);

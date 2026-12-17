@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { z } from "zod";
 import { openDatabase } from "@toonflow/multi-tenant-db";
 import type { AdminDatabase, ListUserOptions, ManagedUser } from "@toonflow/multi-tenant-db";
+export { openLocalAccounts } from "@toonflow/multi-tenant-db";
 
 export type { ListUserOptions, ManagedUser } from "@toonflow/multi-tenant-db";
 

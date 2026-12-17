@@ -44,16 +44,15 @@ async function initialize() {
   if (requiresMobileWebViewUpdate) throw new Error("当前移动端浏览器内核缺少元镜视界所需能力。请更新元镜视界和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开元镜视界。");
   const routePath = (location.hash || "#/").replace(/^#/, "").split("?")[0] || "/";
   const openingHome = routePath === "/home" || routePath.startsWith("/home/");
-  void Promise.all([
+  const { session, app: tenantApp } = await initializeMultiTenant();
+  if (!tenantApp) void Promise.all([
     import("@/App.vue"),
     import("@/router"),
     import("@/stores/settings"),
     import("@/lib/i18n"),
-    routePath === "/signIn" || routePath.startsWith("/signIn/") ? import("@/pages/signIn/index.vue") : Promise.resolve(),
     openingHome ? import("@/pages/home/index.vue") : Promise.resolve(),
     openingHome ? import("@/pages/home/pages/home/index.vue") : Promise.resolve(),
   ]);
-  const { session, app: tenantApp } = await initializeMultiTenant();
   app = tenantApp ?? await createCreationApp(session);
   app.mount("#app");
   dismissBoot();

@@ -2,6 +2,7 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { lstat, mkdir, open, readFile, realpath, writeAtomic } from "@toonflow/file";
 import { z } from "zod";
 import type { AdminDatabase } from "./schema";
+export { openLocalAccounts } from "./local";
 
 export type { AdminDatabase, AdminRecord, AdminUpdate, UserRecord, UserUpdate, WebSessionRecord, ManagedUser, ListUserOptions, SourceMappingRecord, ModelRoutingRecord, WalletRecord, BillingRecord } from "./schema";
 

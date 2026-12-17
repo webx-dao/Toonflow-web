@@ -16,11 +16,7 @@
       </router-link>
     </nav>
     <div class="header-actions">
-      <button class="text-button" type="button" @click="openStudioLogin">登录</button>
-      <template v-if="loginMode === 'route'">
-        <router-link class="primary-button compact" :to="{ name: 'login' }">注册 <span>↗</span></router-link>
-      </template>
-      <button v-else class="primary-button compact" type="button" @click="emit('register')">注册 <span>↗</span></button>
+      <button class="primary-button compact" type="button" @click="openStudio">进入创作台 <span>↗</span></button>
     </div>
     <button
       class="menu-button"
@@ -38,14 +34,11 @@
 import { ref, watch, onMounted, onUnmounted } from "vue";
 
 import { portalNav, type PortalNavKey } from "../nav";
-import { openStudioLogin } from "../router";
+import { openStudio } from "../router";
 
 defineProps<{
   active: PortalNavKey | string;
-  loginMode?: "route" | "modal";
 }>();
-
-const emit = defineEmits<{ register: [] }>();
 
 const menuOpen = ref(false);
 const scrolled = ref(false);

@@ -1,7 +1,7 @@
 <template>
   <div>
     <div v-show="!lab.workspace" id="marketing-view" class="reference-marketing">
-      <PortalHeader active="home" login-mode="modal" @register="lab.onAction('register')" />
+      <PortalHeader active="home" />
       <main>
         <section class="ref-hero" id="home">
           <div class="ref-hero-grid"></div>
@@ -10,7 +10,7 @@
               <h1>AI全链<br />成果转化实验室</h1>
               <p>面向影视传媒与艺术设计高校，以低成本算力、AIGC 工作流、真实产业项目和成果转化通道，构建“校内练兵、市场买单”的新型产教协作体。</p>
               <div class="ref-hero-actions">
-                <button class="ref-solid-button" type="button" @click="openStudioLogin">进入实验室 <span>↗</span></button>
+                <button class="ref-solid-button" type="button" @click="openStudio">进入实验室 <span>↗</span></button>
                 <a class="ref-outline-button" href="https://metamirror.me/" target="_blank" rel="noopener noreferrer">关于我们 <span>↗</span></a>
               </div>
             </div>
@@ -297,7 +297,7 @@
 import { ref, watch, onMounted, onUnmounted } from "vue";
 
 import { portalAsset } from "./asset";
-import { openStudioLogin } from "./router";
+import { openStudio } from "./router";
 import { useLabSession, type LabPanel } from "./useLabSession";
 import PortalHeader from "./components/PortalHeader.vue";
 import PortalFooter from "./components/PortalFooter.vue";

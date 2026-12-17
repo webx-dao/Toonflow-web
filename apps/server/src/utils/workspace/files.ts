@@ -56,7 +56,7 @@ export async function renameWorkspaceFile(source: string, target: string) {
   }
 }
 
-async function hasCanvasFile(path: string, excludedPath?: string): Promise<boolean> {
+export async function hasCanvasFile(path: string, excludedPath?: string): Promise<boolean> {
   if (excludedPath && isWithin(excludedPath, path)) return false;
   const info = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
   if (!info) return false;

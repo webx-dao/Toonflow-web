@@ -43,26 +43,15 @@
         <projectCard v-for="project in recentProjects" :key="project.directory" :project="project" :disabled="disabled" @select="emit('open', project)" />
       </div>
     </section>
-    <section v-if="exploreProjects.length" class="previewSection" aria-labelledby="homeExploreTitle">
-      <div class="sectionHeader">
-        <h2 id="homeExploreTitle">探索</h2>
-        <button class="moreButton" type="button" aria-label="更多探索作品" @click="emit('showSection', 'explore')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
-      </div>
-      <div class="previewGrid exploreGrid">
-        <exploreCard v-for="item in exploreProjects" :key="item.id" :item="item" @click="selectedProjectId = item.id" />
-      </div>
-    </section>
-    <exploreDetail v-if="selectedProjectId" :projectId="selectedProjectId" @close="selectedProjectId = ''" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { locale, translate } from "@toonflow/i18n/vue";
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { ElMessage, type InputInstance } from "element-plus";
 import { getReadableFileMimeType, readableFileAccept } from "@toonflow/server/documentFormats";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
-import type { ExplorePage, ExploreProject } from "@toonflow/server/channel";
 import { IconArrowUp, IconFolder, IconPaperclip } from "@tabler/icons-vue";
 const modelPopover = defineAsyncComponent(() => import("@/components/modelPopover.vue"));
 const attachmentList = defineAsyncComponent(() => import("@/components/agent/attachmentList.vue"));
@@ -71,13 +60,9 @@ import type { AgentAttachment } from "@/components/agent/types";
 import logoUrl from "@toonflow/assets/brandLogo.png";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { getClipboardFiles } from "@/lib/clipboard";
-import http from "@/lib/http";
 const workspacePicker = defineAsyncComponent(() => import("@/pages/home/workspacePicker.vue"));
 const projectCard = defineAsyncComponent(() => import("../projects/projectCard.vue"));
 const projectLaunchCard = defineAsyncComponent(() => import("../projects/projectLaunchCard.vue"));
-const exploreCard = defineAsyncComponent(() => import("../explore/exploreCard.vue"));
-
-const exploreDetail = defineAsyncComponent(() => import("../explore/exploreDetail.vue"));
 
 const props = defineProps<{ active: boolean; disabled: boolean; loading: boolean }>();
 const emit = defineEmits<{
@@ -89,8 +74,6 @@ const emit = defineEmits<{
 const workspaceStore = useWorkspaceStore();
 const pageLifetime = new AbortController();
 const recentProjects = computed(() => [...workspaceStore.projectList].sort((left, right) => right.lastOpenedAt - left.lastOpenedAt).slice(0, 3));
-const exploreProjects = shallowRef<ExploreProject[]>([]);
-const selectedProjectId = ref("");
 const promptWorkspacePicker = ref<{ chooseDirectory: () => void }>();
 const workspaceDirectory = ref(workspaceStore.project?.directory ?? "");
 const selectedModel = ref("");
@@ -119,7 +102,6 @@ const placeholderPhrases = [
 const promptPlaceholder = ref(translate(placeholderPhrases[0]!));
 
 onMounted(() => {
-  void loadExploreProjects();
   window.addEventListener("dragend", clearAttachmentDrag, true);
   window.addEventListener("drop", clearAttachmentDrag, true);
   window.addEventListener("blur", clearAttachmentDrag);
@@ -173,16 +155,6 @@ onUnmounted(() => {
 watch(() => props.disabled, disabled => {
   if (disabled) clearAttachmentDrag();
 }, { flush: "sync" });
-
-// 首页只预览前 3 个作品：云端未开放或加载失败时不显示该区块，完整列表、错误提示与重试在探索面板。
-async function loadExploreProjects() {
-  try {
-    const result = await http<ExplorePage>({ method: "POST", url: "/api/channel/community/getExploreProjects", signal: pageLifetime.signal, data: { limit: 3 } });
-    exploreProjects.value = result.list.slice(0, 3);
-  } catch (error) {
-    if (!pageLifetime.signal.aborted) console.warn("加载探索作品失败", error);
-  }
-}
 
 function submit() {
   if (pendingPastes.value) return;
@@ -549,7 +521,6 @@ async function restoreAttachment(index: number) {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
       gap: 16px;
 
-      &.exploreGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
     }
   }
 }

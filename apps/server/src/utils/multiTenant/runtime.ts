@@ -24,7 +24,7 @@ const platformControlRoutes = new Set(["nodes", "tools", "ext", "agents"].flatMa
   ["install", "save", "setenabled", "uninstall", "connect"].map(action => `/api/${kind}/${action}`))
   .concat(["/api/agents/a2a/get", "/api/agents/a2a/save"]));
 
-function accessPath(req: Request) {
+export function accessPath(req: Request) {
   const raw = req.path;
   let decoded: string;
   try { decoded = decodeURIComponent(raw); }

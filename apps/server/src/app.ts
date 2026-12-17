@@ -92,6 +92,10 @@ export async function createApp({
   app.use(languageRequest);
   const { initializeMultiTenantRuntime, multiTenantAccess } = await import("@/utils/multiTenant/runtime");
   initializeMultiTenantRuntime(app);
+  const localAccounts = await import("@/utils/localAccounts");
+  await localAccounts.initialize();
+  app.use(localAccounts.access);
+  app.use("/api/localAccounts", express.json({ limit: "16kb" }));
   app.use(multiTenantAccess);
   const { initializePluginServerRuntime } = await import("@/utils/pluginServer");
   initializePluginServerRuntime(app);

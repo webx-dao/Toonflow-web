@@ -1,6 +1,6 @@
 <template>
   <div class="portal-root" :class="bodyClass">
-    <PortalHeader v-if="showChrome" :active="activeNav" login-mode="route" />
+    <PortalHeader v-if="showChrome" :active="activeNav" />
     <router-view />
     <PortalFooter v-if="showChrome" unified />
     <div class="page-toast" :class="{ show: toastOn }">{{ toastText }}</div>
