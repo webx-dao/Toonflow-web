@@ -43,17 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from "vue";
 import { useZIndex } from "element-plus";
-import { elementLocales } from "@toonflow/i18n/elementPlus";
+import { elementLocales, loadElementLocale } from "@toonflow/i18n/elementPlus";
 import { ConfigProvider, type GlobalConfigProvider } from "tdesign-vue-next";
 import tdesignZhCn from "tdesign-vue-next/es/locale/zh_CN";
-import tdesignZhTw from "tdesign-vue-next/es/locale/zh_TW";
-import tdesignEn from "tdesign-vue-next/es/locale/en_US";
-import tdesignJa from "tdesign-vue-next/es/locale/ja_JP";
-import tdesignRu from "tdesign-vue-next/es/locale/ru_RU";
-import tdesignKo from "tdesign-vue-next/es/locale/ko_KR";
-import tdesignAr from "tdesign-vue-next/es/locale/ar_KW";
 import { locale } from "@toonflow/i18n/vue";
 import type { updateSnapshot } from "@toonflow/server/desktop";
 import { chatLocale } from "@/lib/i18n";
@@ -63,13 +57,13 @@ import { uiSettings } from "@/stores/settings";
 import { desktopUpdateSnapshot, stopDesktopUpdateObservation } from "@/stores/desktopUpdate";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
-import loadingPage from "@/components/loadingPage.vue";
-import generationCostDialog from "@/components/generationCostDialog.vue";
+const loadingPage = defineAsyncComponent(() => import("@/components/loadingPage.vue"));
+const generationCostDialog = defineAsyncComponent(() => import("@/components/generationCostDialog.vue"));
 import { useMediaCostReminder } from "@/lib/mediaCostReminder";
 import { useMcpControl } from "@/lib/mcpControl";
-import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
-import desktopQuit from "@/components/desktopQuit.vue";
-import updateBox from "@/components/updateBox/index.vue";
+const ffmpegRequired = defineAsyncComponent(() => import("@/components/settings/ffmpegRequired.vue"));
+const desktopQuit = defineAsyncComponent(() => import("@/components/desktopQuit.vue"));
+const updateBox = defineAsyncComponent(() => import("@/components/updateBox/index.vue"));
 import { useUpdateBox } from "@/components/updateBox/useUpdateBox";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
@@ -77,14 +71,35 @@ if (currentUser.value?.role !== "user") useMcpControl();
 const workspaceStore = useWorkspaceStore();
 const costPrompt = useMediaCostReminder();
 
-// ACT: TDesign 缺少的语言使用英语基底，聊天控件由应用字典补齐。
-const tdesignLocales = {
-  "zh-CN": tdesignZhCn, "zh-TW": tdesignZhTw, en: tdesignEn, ja: tdesignJa, ru: tdesignRu, vi: tdesignEn, th: tdesignEn, ko: tdesignKo, hi: tdesignEn,
-  id: tdesignEn, ms: tdesignEn, fil: tdesignEn, bn: tdesignEn, ur: tdesignEn, ta: tdesignEn, te: tdesignEn, mr: tdesignEn, pa: tdesignEn, ar: tdesignAr, fa: tdesignEn, tr: tdesignEn, pt: tdesignEn,
+// ACT: 启动只带简体中文包，其余语言在切换后再加载。缺少的语言使用英语基底，聊天控件由应用字典补齐。
+const tdesignExtra = shallowRef<Record<string, object>>({});
+const tdesignLoaders: Record<string, () => Promise<{ default: object }>> = {
+  "zh-TW": () => import("tdesign-vue-next/es/locale/zh_TW"),
+  ja: () => import("tdesign-vue-next/es/locale/ja_JP"),
+  ru: () => import("tdesign-vue-next/es/locale/ru_RU"),
+  ko: () => import("tdesign-vue-next/es/locale/ko_KR"),
+  ar: () => import("tdesign-vue-next/es/locale/ar_KW"),
+  en: () => import("tdesign-vue-next/es/locale/en_US"),
 };
-const elementLocale = computed(() => elementLocales[locale.value]);
+function tdesignKey(code: string) {
+  return code === "zh-CN" || code in tdesignLoaders ? code : "en";
+}
+const elementTick = ref(0);
+watch(locale, (code) => {
+  const key = tdesignKey(code);
+  if (key !== "zh-CN" && !tdesignExtra.value[key]) {
+    void tdesignLoaders[key]().then((pack) => {
+      tdesignExtra.value = { ...tdesignExtra.value, [key]: pack.default };
+    });
+  }
+  if (code !== "zh-CN") void loadElementLocale(code).then(() => { elementTick.value++; });
+}, { immediate: true });
+const elementLocale = computed(() => {
+  elementTick.value;
+  return elementLocales[locale.value] ?? elementLocales["zh-CN"];
+});
 // ACT: TDesign 自带语言包声明为 readonly，而 ConfigProvider 的只读使用接口声明为可写。
-const tdesignLocale = computed(() => ({ ...tdesignLocales[locale.value], chat: chatLocale.value }) as unknown as GlobalConfigProvider);
+const tdesignLocale = computed(() => ({ ...(tdesignKey(locale.value) === "zh-CN" ? tdesignZhCn : tdesignExtra.value[tdesignKey(locale.value)] ?? tdesignZhCn), chat: chatLocale.value }) as unknown as GlobalConfigProvider);
 
 const { updateBoxVisible, updateBoxBuild, showUpdateBox, rememberUpdateBox } = useUpdateBox();
 const installFailureVisible = ref(false);

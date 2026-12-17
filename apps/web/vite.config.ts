@@ -13,6 +13,12 @@ import { i18nPlugin } from "@toonflow/i18n/vite";
 
 const serverOrigin = `http://127.0.0.1:${process.env.TOONFLOW_SERVER_PORT || 3000}`;
 
+// 本地静态服务不一定启用 HTTP 压缩。只压缩纯数据，仍由原模块按需加载、解析。
+function compressedText(text: string) {
+  const data = gzipSync(text, { level: 9 }).toString("base64");
+  return `strFromU8(gunzipSync(strToU8(atob("${data}"), true)))`;
+}
+
 export default defineConfig(({ command }) => ({
   css: { postcss: postcssConfig },
   define: {
@@ -34,14 +40,27 @@ export default defineConfig(({ command }) => ({
     },
   },
   resolve: {
+    dedupe: ["element-plus", "fflate"],
     alias: [
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
       { find: /^shiki$/, replacement: fileURLToPath(new URL("./src/lib/shiki.ts", import.meta.url)) },
+      { find: /^shiki\/wasm$/, replacement: "shiki/onig.wasm?init" },
     ],
   },
   build: {
     outDir: "../../build/web",
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "threeCore", test: /\/three\/build\/three\.core\.js$/ },
+            { name: "proseMirror", test: /\/prosemirror-[a-z-]+\// },
+            { name: "chartRenderer", test: /\/zrender\// },
+          ],
+        },
+      },
+    },
   },
   plugins: [
     {

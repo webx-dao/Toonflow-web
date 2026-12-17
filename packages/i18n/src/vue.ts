@@ -4,9 +4,12 @@ export { supportedLocales, normalizeLocale, detectLocale, msg, markMessages } fr
 export type { Catalogs, Locale, MessageDescriptor } from "./index";
 
 export const locale = shallowRef<core.Locale>(core.getLocale());
+const catalogTick = shallowRef(0);
 core.subscribeLocale(value => { locale.value = value; });
+core.subscribeCatalog(() => { catalogTick.value++; });
 export function setLocale(value: core.Locale) { core.setLocale(value); }
 export function translate(message: string | core.MessageDescriptor, values?: Record<string, unknown>) {
+  catalogTick.value;
   return core.translate(message, values, locale.value);
 }
 export function t(strings: TemplateStringsArray, ...values: unknown[]) {
