@@ -3,14 +3,14 @@
     v-bind="nodeProps"
     :titleDetail="resolution"
     :processing="task"
-    :topVisible="node.selected && !task"
-    :bottomVisible="node.selected && (lightingVisible || multiAngleVisible || editor?.mode === 'inpaint')"
+    :topVisible="previewReady && node.selected && !task"
+    :bottomVisible="previewReady && node.selected && (lightingVisible || multiAngleVisible || editor?.mode === 'inpaint')"
     :bottomWidth="660"
     topWidth="max-content"
     :downloadUrl="outputFile ? previewUrl : ''"
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
     @fullscreen="previewVisible = true"
-    :mediaAspect="previewUrl ? imageAspect : 0">
+    :mediaAspect="previewFile ? imageAspect : 0">
     <template v-if="editor?.mode" #top><div ref="paintToolbar" /></template>
     <template #topActions>
       <el-button v-if="comparison" :icon="IconColumns2" text @click.stop="compareVisible = true">对比原图</el-button>
@@ -32,6 +32,7 @@
     <template #topRightActions>
       <el-button :icon="IconPencil" :disabled="toolDialog?.busy || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy || !previewUrl || gridSplit?.splitting" text title="标记" aria-label="标记" @click.stop="startEditor('mark')" />
     </template>
+    <template #overview><mediaOverview :file="previewFile" @aspect="imageAspect = $event" /></template>
     <mediaNodePreview v-model:resolution="resolution" :src="previewUrl" class="imageContent nopan" :class="{ empty: !previewFile }" :inert="!!task">
       <imageEditor
         v-if="previewUrl"
@@ -73,12 +74,12 @@
     </template>
   </nodeSkeleton>
   <imageResultComparison v-if="comparison && compareVisible" :original="comparison.original" :result="imagePreviewUrl" @close="compareVisible = false" />
-  <mediaToolDialog ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runImageTool" />
+  <mediaToolDialog v-if="previewReady" ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runImageTool" />
   <imageInpaintPrompt v-if="editor?.mode === 'inpaint'" ref="inpaintPrompt" :target="inpaintTarget" :createDraft="createInpaint" :disabled="uploading" />
   <imageLighting v-if="lightingVisible" ref="lighting" :src="imagePreviewUrl" :source="outputFile" :target="lightingTarget" :disabled="uploading || gridSplit?.splitting" @close="lightingVisible = false" />
   <imageMultiAngle v-if="multiAngleVisible" ref="multiAngle" :src="imagePreviewUrl" :source="outputFile" :target="multiAngleTarget" :disabled="uploading || gridSplit?.splitting" @close="multiAngleVisible = false" />
-  <imagePanorama ref="panorama" :src="imagePreviewUrl" :source="outputFile" :disabled="uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting || inpaintPrompt?.creating" @open="openPanorama" />
-  <imageGridSplit ref="gridSplit" :src="imagePreviewUrl" :disabled="uploading || lighting?.generating || multiAngle?.generating || panorama?.busy" :active="node.selected && !toolDialog?.visible" />
+  <imagePanorama v-if="previewReady" ref="panorama" :src="imagePreviewUrl" :source="outputFile" :disabled="uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting || inpaintPrompt?.creating" @open="openPanorama" />
+  <imageGridSplit v-if="previewReady" ref="gridSplit" :src="imagePreviewUrl" :disabled="uploading || lighting?.generating || multiAngle?.generating || panorama?.busy" :active="node.selected && !toolDialog?.visible" />
   <el-image-viewer
     v-if="previewVisible && previewUrl"
     :urlList="[imagePreviewUrl]"
@@ -86,12 +87,22 @@
     @close="previewVisible = false" />
 </template>
 
+<script lang="ts">
+import { z } from "@toonflow/nodes-scaffold/runtime";
+
+const fileParameters = z.strictObject({
+  path: z.string().min(1).max(4096),
+  mimeType: z.string().regex(/^image\/[a-zA-Z0-9.+-]+$/),
+});
+</script>
+
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
+import mediaOverview from "@toonflow/node-shared/mediaOverview";
 import { IconColumns2, IconPhoto, IconUpload, IconFolder, IconTransfer, IconLayoutGrid, IconBrush, IconPencil, IconSun, IconCameraRotate, IconPanoramaHorizontal, IconChevronDown } from "@tabler/icons-vue";
 import { ElButton, ElImageViewer, ElMessage } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle, type NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, nodeTools, useNode, type NodeHandle, type NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
 import mediaToolDialog from "@toonflow/node-shared/mediaToolDialog";
@@ -109,13 +120,15 @@ import type { InpaintDraftInput } from "./imageInpaint";
 
 defineOptions({
   inheritAttrs: false,
+  flowProps: false,
   icon: IconPhoto,
   handles: [
     { id: "in", type: "target", dataType: "IMAGE", label: "来源图片" },
     { id: "image", type: "source", dataType: "IMAGE", label: "图片输出" },
   ] satisfies NodeHandle[],
 });
-const { node, nodeProps, outputs, nodeEvent, files, updateNodeInternals } = useNode({
+const { node, nodeProps, outputs, nodeEvent, files, previewReady } = useNode({
+  hasOverview: true,
   label: "图片",
 });
 const { task, preview } = useMediaToolResult(node.id, "image");
@@ -152,7 +165,8 @@ const previewFile = computed(() => outputFile.value ?? preview.value);
 const imageFormat = computed(() => previewFile.value && fallbackImageFormat(previewFile.value.url, previewFile.value.mimeType));
 const previewUrl = files.useFileUrl(
   previewFile,
-  (error) => showError(error, "图片读取失败")
+  (error) => showError(error, "图片读取失败"),
+  previewReady
 );
 const imagePreviewUrl = computed(() => editor.value?.previewSrc || previewUrl.value);
 
@@ -172,10 +186,7 @@ nodeEvent.on("delete", () => {
 nodeTools.register({
   name: "setImage",
   description: "选择工作区内已有的图片文件作为此节点的输出，path 使用工作区相对路径",
-  parameters: z.strictObject({
-    path: z.string().min(1).max(4096),
-    mimeType: z.string().regex(/^image\/[a-zA-Z0-9.+-]+$/),
-  }),
+  parameters: fileParameters,
   async execute({ path, mimeType }, { signal }) {
     signal?.throwIfAborted();
     if (task.value || uploading.value || editor.value?.busy || inpaintPrompt.value?.creating || lighting.value?.generating || multiAngle.value?.generating || panorama.value?.busy) throw new Error("图片处理中，请稍后重试");
@@ -192,12 +203,10 @@ nodeTools.register({
   },
 });
 
-async function resizeImage(event: Event) {
+function resizeImage(event: Event) {
   const image = event.currentTarget as HTMLImageElement;
   if (!image.naturalWidth || !image.naturalHeight) return;
   imageAspect.value = image.naturalWidth / image.naturalHeight;
-  await nextTick();
-  updateNodeInternals();
 }
 
 function openTool(choice: MediaToolSelection) {

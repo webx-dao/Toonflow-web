@@ -1,5 +1,5 @@
 <template>
-  <mini-map
+  <miniMap
     v-if="showMap"
     class="canvasMiniMap"
     position="bottom-left"
@@ -85,7 +85,7 @@
                     class="toolButton"
                     text
                     aria-label="缩放菜单"
-                    @wheel.stop.prevent="$event.deltaY && applyZoom(Math.min(800, Math.max(20, zoomPercent - Math.sign($event.deltaY))))">
+                    @wheel.stop.prevent="$event.deltaY && applyZoom(Math.min(800, Math.max(minZoomPercent, zoomPercent - Math.sign($event.deltaY))))">
                     {{ zoomPercent }}%
                   </el-button>
                 </template>
@@ -93,7 +93,7 @@
                   <el-input-number
                     class="zoomInput"
                     :modelValue="zoomPercent"
-                    :min="20"
+                    :min="minZoomPercent"
                     :max="800"
                     :controls="false"
                     aria-label="缩放百分比"
@@ -123,15 +123,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
 import { Panel, useVueFlow, type XYPosition } from "@vue-flow/core";
-import { MiniMap } from "@vue-flow/minimap";
 import { IconMap, IconMagnet, IconFocusCentered } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
 import canvasToolButtons, { type CanvasPointerTool } from "@/pages/workspace/components/canvasToolButtons.vue";
 import { generalSettings } from "@/stores/settings";
 import { canvasLayouts } from "@/lib/canvasLayouts";
 import { arrangeCanvas } from "../arrangeCanvas";
+
+const miniMap = defineAsyncComponent(() => import("@vue-flow/minimap").then(module => module.MiniMap));
 
 const props = defineProps<{
   active: boolean;
@@ -151,6 +152,7 @@ const zoomMenuVisible = ref(false);
 const flow = useVueFlow();
 const { viewport, zoomTo, zoomIn, zoomOut, fitView, setCenter, getNodes, updateNode } = flow;
 const zoomPercent = computed(() => Math.round(viewport.value.zoom * 100));
+const minZoomPercent = computed(() => Math.round(flow.minZoom.value * 100));
 const layoutSnapshot = ref<{ id: string; position: XYPosition }[]>();
 const undoPopoverVisible = ref(false);
 const arranging = ref(false);

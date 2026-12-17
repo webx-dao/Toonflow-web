@@ -20,6 +20,9 @@
       </div>
       <el-button class="editButton nodrag nopan" :icon="IconEdit" :disabled="generating || !textReady" text @dblclick.stop @click.stop="editing = true">编辑</el-button>
     </div>
+    <template #overview>
+      <div class="overviewText" :class="{ resized }">{{ documentState.error || outputs.text.value.slice(0, 180) }}</div>
+    </template>
     <template #bottom>
       <el-card class="promptCard" shadow="never" :bodyStyle="{ padding: '14px 16px 12px' }">
         <div class="promptHeader" v-if="refList.length">
@@ -46,7 +49,7 @@
       </el-card>
     </template>
   </nodeSkeleton>
-  <el-dialog v-model="editing" :title="extension === 'md' ? '编辑文本' : '编辑字幕'" width="min(860px, calc(100vw - 32px))" :fullscreen="fullscreen" alignCenter appendToBody @closed="fullscreen = false">
+  <el-dialog v-if="editorMounted" v-model="editing" :title="extension === 'md' ? '编辑文本' : '编辑字幕'" width="min(860px, calc(100vw - 32px))" :fullscreen="fullscreen" alignCenter appendToBody @closed="fullscreen = false">
     <div class="textEditor" :class="{ fullscreen }">
       <textarea v-if="extension !== 'md'" v-model="outputs.text.value" class="subtitleEditor" aria-label="编辑字幕原文" :disabled="generating || textReloading" :readonly="!!documentState.error" spellcheck="false" />
       <markdownEditor v-else v-model="outputs.text.value" :files="textReady ? textFiles : undefined" :path="textPath" :active="editing" :disabled="generating || textReloading" :readonly="!!documentState.error" ariaLabel="编辑文本内容" />
@@ -74,6 +77,7 @@ type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["model
 
 defineOptions({
   inheritAttrs: false,
+  flowProps: false,
   icon: IconFileText,
   handles: [
     { id: "in", type: "target", dataType: ["VIDEO", "IMAGE", "STRING", "FILE"], label: "视频、图片、文本、文件输入" },
@@ -82,6 +86,7 @@ defineOptions({
 });
 const { node, nodeProps, outputs, ai, files, nodeEvent, previewReady } = useNode({
   label: "文本",
+  hasOverview: true,
   onModelsChanged: () => void loadModels(),
   outputs: { text: { dataType: "STRING", value: "" } },
 });
@@ -90,6 +95,8 @@ const { task } = useMediaToolResult(node.id, "text");
 const data = computed(() => node.data as typeof node.data & { prompt?: string; promptModel?: PromptModel; model?: string; textPath?: string; textSnapshot?: string; subtitleFormat?: string });
 const extension = computed(() => data.value.subtitleFormat === "srt" || data.value.subtitleFormat === "vtt" ? data.value.subtitleFormat : "md");
 const editing = ref(false);
+const editorMounted = ref(false);
+watch(editing, () => { editorMounted.value = true; }, { once: true });
 const fullscreen = ref(false);
 const downloadUrl = ref("");
 const documentContext = inject<NodeDocumentContext | undefined>("nodeDocument", undefined);
@@ -218,13 +225,13 @@ nodeEvent.on("copy", () => {
   return { textPath: undefined, textSnapshot: outputs.value.text.value };
 });
 
-onMounted(() => { if (!task.value) void loadModels(); });
+watch(previewReady, ready => { if (ready && !task.value) void loadModels(); }, { immediate: true });
 
 async function loadModels() {
-  if (modelsLoading.value) return;
+  if (!previewReady.value || modelsLoading.value) return;
   modelsLoading.value = true;
   try {
-    models.value = await ai.getModels();
+    models.value = (await ai.getModels()).filter(item => item.providerId.toLowerCase() !== "toonflow");
     if (!model.value) {
       const first = modelGroups.value[0]?.models[0];
       model.value = first ? getNodeModelKey(first) : "";
@@ -282,6 +289,16 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
+.overviewText {
+  box-sizing: border-box;
+  height: 126px;
+  padding: 8px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  &.resized { height: 100%; }
+}
+
 .textEditor {
   height: min(560px, calc(100dvh - 144px));
   min-height: 0;

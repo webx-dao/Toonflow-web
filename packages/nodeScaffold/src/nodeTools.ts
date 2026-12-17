@@ -19,6 +19,7 @@ type NodeToolsIndex = { nodes: Map<string, Map<string, RegisteredNodeTool>>; ver
 // 共享 Vue Flow 实例上的注册表供各 UMD 访问，不进入画布 JSON。
 const nodeToolsKey = Symbol.for("toonflow.nodeTools");
 const nodeToolsIndexKey = Symbol.for("toonflow.nodeToolsIndex");
+const parameterSchemas = new WeakMap<z.ZodType, NodeToolInfo["parameters"]>();
 
 function getRegistry(flow: ReturnType<typeof useVueFlow>) {
   const host = flow as typeof flow & {
@@ -82,7 +83,12 @@ export const nodeTools = {
     const nodeId = useNodeId();
     if (!nodeId) throw new Error("当前组件不属于画布节点");
     if (!/^[a-z][a-zA-Z0-9]{0,63}$/.test(definition.name)) throw new Error("节点函数名必须使用小驼峰，最多 64 个字符");
-    const parameters = z.toJSONSchema(definition.parameters, { io: "input", target: "draft-07" });
+    // 同一插件的静态参数定义仅转换一次，工具调用仍逐次执行原始 Zod 校验。
+    let parameters = parameterSchemas.get(definition.parameters);
+    if (!parameters) {
+      parameters = z.toJSONSchema(definition.parameters, { io: "input", target: "draft-07" });
+      parameterSchemas.set(definition.parameters, parameters);
+    }
     if (!definition.description.trim() || parameters.type !== "object" || typeof definition.execute !== "function") {
       throw new Error("节点函数需要描述、Zod 对象参数和 execute 方法");
     }
@@ -91,7 +97,7 @@ export const nodeTools = {
     const key = `${nodeId}:${name}`;
     const entry: RegisteredNodeTool = {
       nodeId, name, description: definition.description.trim(),
-      parameters,
+      parameters: structuredClone(parameters),
       async execute(args, context) {
         const parsed = await definition.parameters.safeParseAsync(args);
         if (!parsed.success) {

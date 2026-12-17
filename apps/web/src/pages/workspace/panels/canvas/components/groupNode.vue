@@ -36,12 +36,15 @@
 </template>
 
 <script setup lang="ts">
-import { inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useVueFlow, type GraphNode, type NodeProps } from "@vue-flow/core";
 import { ElMessage } from "element-plus";
+import { canvasChildrenKey } from "../selectionNodes";
 
 const props = withDefaults(defineProps<NodeProps & { readOnly?: boolean }>(), { readOnly: false });
 const flow = useVueFlow();
+const childrenByParent = inject(canvasChildrenKey, undefined);
+const children = computed(() => props.readOnly ? [] : childrenByParent?.value.get(props.id) ?? []);
 const batchHistory = inject<((action: () => Promise<void>) => Promise<void>) | undefined>("batchCanvasHistory", undefined);
 const editingLabel = ref(false);
 const labelDraft = ref("");
@@ -121,8 +124,10 @@ function moveResize(event: PointerEvent) {
   };
   const dx = position.x - state.node.position.x;
   const dy = position.y - state.node.position.y;
-  for (const child of flow.getNodes.value) {
-    if (child.parentNode === props.id) flow.updateNode(child.id, { position: { x: child.position.x - dx, y: child.position.y - dy } });
+  if (dx || dy) {
+    for (const child of children.value) {
+      flow.updateNode(child.id, { position: { x: child.position.x - dx, y: child.position.y - dy } });
+    }
   }
   flow.updateNode(props.id, {
     position,
@@ -148,11 +153,10 @@ watch(() => props.readOnly, readOnly => {
 });
 
 watch(
-  () => props.readOnly ? [] : flow.getNodes.value.filter(node => node.parentNode === props.id),
-  children => {
-    if (props.readOnly) return;
+  children,
+  nodes => {
     // ACT: 拖动期间保持分组框不变，松手后由画布统一贴合内容。
-    children.forEach(node => { node.expandParent = false; });
+    nodes.forEach(node => { node.expandParent = false; });
   },
   { immediate: true },
 );

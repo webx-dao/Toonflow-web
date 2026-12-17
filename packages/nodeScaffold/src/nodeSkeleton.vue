@@ -1,7 +1,9 @@
 <template>
   <div v-if="documentTarget" class="nodeDocumentPlaceholder" :style="canvasSize" aria-hidden="true" />
   <teleport :to="documentTarget ?? 'body'" :disabled="!documentTarget">
-  <div ref="skeletonElement" v-bind="$attrs" class="nodeSkeleton" :class="{ documentNode: documentTarget, resized: !!resizedStyle.height || !!mediaWidth, mediaSized: !!mediaWidth, resizing: !!resize }" :style="resizedStyle" @wheel.capture="zoomCanvas" @dblclick.stop="focusNode" @contextmenu="documentTarget && openMenu($event)">
+  <div ref="skeletonElement" v-bind="$attrs" class="nodeSkeleton" :class="{ documentNode: documentTarget, resized: !!resizedStyle.height || !!mediaWidth, mediaSized: !!mediaWidth, resizing: !!resize }" :style="resizedStyle"
+    @pointerenter="($event.pointerType !== 'mouse' || !$event.buttons) && (actionsReady = true)" @focusin="actionsReady = true"
+    @wheel.capture="zoomCanvas" @dblclick.stop="focusNode" @contextmenu="documentTarget && openMenu($event)">
     <el-dropdown
       v-if="interactive && menuAnchor"
       ref="menu"
@@ -112,7 +114,7 @@
         <el-button text :icon="IconPlayerStop" :loading="processingTask.cancelling" :disabled="processingTask.cancelling"
           :title="processingTask.cancelling ? '正在取消…' : '取消处理'" :aria-label="processingTask.cancelling ? '正在取消…' : '取消处理'" @click.stop="processingTask.cancel()" />
       </div>
-      <div v-else-if="interactive" class="nodeActions nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
+      <div v-else-if="interactive && (!$slots.overview || previewReady || actionsReady || loading || reloading || deleting)" class="nodeActions nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button
           :icon="IconRefresh"
           :loading="loading || reloading"
@@ -130,7 +132,15 @@
       :class="{ targetZones: !readOnly && !loading && !documentTarget && !localStartHandle }"
       :style="mediaWidth ? { flex: 'none', height: `${(mediaWidth - 18) / mediaAspect! + 18}px` } : undefined">
       <span v-if="documentTarget && titleDetail" class="documentDetail" dir="ltr">{{ titleDetail }}</span>
+      <div
+        v-if="$slots.overview && !previewReady && !documentTarget && !loading && !processing"
+        class="contentCard deferredCard"
+        :class="{ selected: connectionTarget }"
+        :style="{ minHeight: `${cardHeight}px` }">
+        <slot name="overview" />
+      </div>
       <el-card
+        v-else
         v-loading="loadingOptions"
         class="contentCard"
         :class="{ selected: node.selected || connectionTarget, processingCard: !!processingTask }"
@@ -175,7 +185,8 @@
           @pointermove="moveHandle"
           @pointerleave="resetHandle"
           @pointercancel="resetHandle">
-          <component :is="isHandleConnected(item) ? IconCircleDot : IconCircleDashed" class="handleIcon" :size="18" aria-hidden="true" />
+          <component v-if="!$slots.overview || previewReady || loading || documentTarget" :is="isHandleConnected(item) ? IconCircleDot : IconCircleDashed" class="handleIcon" :size="18" aria-hidden="true" />
+          <span v-else class="handleIcon simpleIcon" aria-hidden="true" />
         </handle>
       </div>
       <button
@@ -500,12 +511,13 @@ onSelectionStart(() => {
   slotsHiddenByInteraction.value = true;
 });
 onNodeDragStart(({ nodes }) => {
-  if (nodes.some((item) => item.id === nodeId)) slotsHiddenByInteraction.value = true;
+  if (!slotsHiddenByInteraction.value && nodes.some(item => item.id === nodeId)) slotsHiddenByInteraction.value = true;
 });
 onNodeClick(({ node: clickedNode }) => {
   if (clickedNode.id === nodeId) slotsHiddenByInteraction.value = false;
 });
 const editingLabel = ref(false);
+const actionsReady = ref(false);
 const labelDraft = ref("");
 const labelInput = ref<HTMLInputElement>();
 
@@ -514,11 +526,13 @@ const reloading = ref(false);
 const deleting = ref(false);
 const menu = ref<DropdownInstance>();
 const menuAnchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>();
-onPaneClick(() => menu.value?.handleClose());
-onPaneContextMenu(() => menu.value?.handleClose());
-onSelectionContextMenu(() => menu.value?.handleClose());
-onConnectStart(() => menu.value?.handleClose());
-onMoveStart(() => menu.value?.handleClose());
+// 只有挂载过菜单的节点需要监听画布操作。按实例解绑，避免切换或刷新节点后残留。
+watch(menu, (dropdown, _, onCleanup) => {
+  if (!dropdown) return;
+  const close = () => dropdown.handleClose();
+  const hooks = [onPaneClick(close), onPaneContextMenu(close), onSelectionContextMenu(close), onConnectStart(close), onMoveStart(close)];
+  onCleanup(() => hooks.forEach(hook => hook.off()));
+});
 onNodeContextMenu(({ event, node }) => {
   if (node.id === nodeId) void openMenu(event);
   else menu.value?.handleClose();
@@ -928,6 +942,15 @@ watch(
       &:focus-visible { opacity: 1; }
     }
 
+    .deferredCard {
+      box-sizing: border-box;
+      overflow: hidden;
+      background: var(--el-bg-color-overlay);
+      border: 1px solid var(--el-border-color-light);
+      border-radius: var(--el-card-border-radius, var(--el-border-radius-base));
+    }
+
+    :global(.vue-flow__node.selected .nodeSkeleton .deferredCard),
     .contentCard.selected {
       border-color: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-border-color-light));
     }
@@ -990,6 +1013,13 @@ watch(
         opacity: 0;
         transform: translate(var(--handleX, 0px), var(--handleY, 0px));
         transition: transform 120ms ease-out, opacity 120ms ease-out;
+
+        &.simpleIcon {
+          width: 14px;
+          height: 14px;
+          border: 2px solid currentColor;
+          border-radius: 50%;
+        }
       }
 
       &.connected .handleIcon,

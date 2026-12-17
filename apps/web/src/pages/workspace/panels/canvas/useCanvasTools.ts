@@ -11,7 +11,7 @@ import { confirmPluginInstall } from "@/lib/pluginInstallConfirmation";
 import { openPluginUploadKey } from "@/components/settings/panels/pluginMarket/marketUpload";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { agentNodeToolPermissions } from "@/stores/settings";
-import { arrangeCanvas } from "./arrangeCanvas";
+import { arrangeCanvas, measureCanvasNodes } from "./arrangeCanvas";
 import { canvasEdgeSummary, canvasNodeSummary, createCanvasQueries, isCanvasRead } from "./canvasQueries";
 
 export function useCanvasTools(options: {
@@ -334,8 +334,9 @@ export function useCanvasTools(options: {
         await nextTick();
         signal.throwIfAborted();
         const targetIds = nodeIds ?? options.nodes.value.map(node => node.id);
-        flow.updateNodeInternals(targetIds);
-        const fitted = await flow.fitView({ nodes: targetIds, padding: 0.2, duration: 0 });
+        measureCanvasNodes(flow, targetIds);
+        const allNodes = !nodeIds && targetIds.length === flow.nodes.value.length;
+        const fitted = await flow.fitView({ nodes: allNodes ? undefined : targetIds, padding: 0.2, duration: 0 });
         signal.throwIfAborted();
         return { fitted, nodeIds: nodeIds?.slice(0, 100), nodeCount: targetIds.length, truncated: (nodeIds?.length ?? 0) > 100, viewport: { ...flow.viewport.value } };
       }

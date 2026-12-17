@@ -2,7 +2,7 @@
   <div
     ref="canvasElement"
     class="canvas"
-    :class="{ canvasUnselected: !canvasId, edgesHidden: !showEdges, handMode, movingSelectionViewport, selectionLinkVisible, multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
+    :class="{ canvasUnselected: !canvasId, edgesHidden: !showEdges, handMode, movingSelectionViewport, overview, selectionLinkVisible, multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
     :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
     @dblclick="openNodeMenu"
     @wheel.capture="zoomCanvas"
@@ -25,7 +25,7 @@
       :node-types="nodeTypes"
       :snap-to-grid="snapEnabled"
       :snap-grid="[16, 16]"
-      :min-zoom="0.2"
+      :minZoom="0.02"
       :max-zoom="8"
       :nodes-connectable="true"
       :connection-mode="ConnectionMode.Strict"
@@ -49,7 +49,9 @@
       :multi-selection-key-code="null"
       :zoomActivationKeyCode="zoomKeyPressed ? true : null"
       :pan-activation-key-code="null"
-      v-model="flowData"
+      :applyDefault="false"
+      @nodesChange="updateCanvasNodes"
+      @edgesChange="updateCanvasEdges"
       @connect="addEdges"
       @edgeClick="showEdgeDisconnect"
       @paneClick="edgeDisconnect = undefined"
@@ -57,7 +59,8 @@
       :default-edge-options="defaultEdgeOptions">
       <template v-for="type in remoteNodeTypes" :key="type" #[`node-${type}`]="nodeProps">
         <remoteNode
-          v-bind="nodeProps"
+          v-if="!canvasMenuRef?.deferredNodes.has(nodeProps.id)"
+          v-bind="usesFlowProps(nodeTypes[type]) ? nodeProps : {}"
           :component="nodeTypes[type]"
           :error="nodeErrors[type]"
           :loading="nodeLoads.has(type) || (nodeListLoading && !nodeTypes[type] && !nodeErrors[type])" />
@@ -71,7 +74,7 @@
         :availableNodes="availableNodes"
         @create="createEmptyNode" />
       <canvasViewportHint v-if="active && !settingsVisible && project?.directory && canvasReady" :key="canvasId" />
-      <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
+      <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :waitForNodes="waitForNodes" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
         <assetLibrary v-if="currentUser?.role !== 'user'" ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" />
       </canvasMenu>
       <canvasControls
@@ -154,16 +157,19 @@ import { ElMessage } from "element-plus";
 import { actualPlatform, isMobile } from "@/lib/platform";
 import { storeToRefs } from "pinia";
 import { IconUnlink } from "@tabler/icons-vue";
-import "element-plus/dist/index.css";
 import {
   VueFlow,
   PanOnScrollMode,
   ConnectionMode,
   SelectionMode,
+  applyNodeChanges,
   useVueFlow,
   isNode,
   type Node,
+  type NodeChange,
+  type NodePositionChange,
   type Edge,
+  type EdgeChange,
   type GraphEdge,
   type GraphNode,
   type EdgeMouseEvent,
@@ -189,7 +195,7 @@ import assetLibrary from "./components/assetLibrary.vue";
 import groupNode from "./components/groupNode.vue";
 import selectionToolbar from "./components/selectionToolbar.vue";
 import nodeSearch from "./components/nodeSearch.vue";
-import { finishGroupDrag, fitGroupBounds, getSelectionTree } from "./selectionNodes";
+import { canvasChildrenKey, finishGroupDrag, fitGroupBounds, getSelectionTree, indexChildren } from "./selectionNodes";
 import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
 import { getAssetOutputs, validateConnection, type NodeConnectionFeedback, type NodeHandle } from "@toonflow/nodes-scaffold/connection";
 import { acceptsMediaFile, getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
@@ -220,7 +226,6 @@ const props = withDefaults(defineProps<{
 const { project } = storeToRefs(useWorkspaceStore());
 
 const canvasElement = ref<HTMLElement>();
-const flowData = ref<(Node | Edge)[]>([]);
 const canvasId = ref("");
 const nodeMenuRef = ref<InstanceType<typeof nodeMenu>>();
 const canvasMenuRef = ref<InstanceType<typeof canvasMenu>>();
@@ -236,9 +241,6 @@ const handledPluginEvents = new WeakSet<Event>();
 const nodeErrors = ref<Record<string, string>>({});
 const availableNodes = computed(() => nodeOptions.value.filter(node => nodeTypes.value[node.type] && !nodeErrors.value[node.type]));
 const nodeListLoading = ref(true);
-const remoteNodeTypes = computed(() => [
-  ...new Set((flowData.value as { type?: string }[]).map((item) => item.type).filter((type): type is string => !!type?.startsWith("remote-"))),
-]);
 let loadRequest = 0;
 const snapEnabled = ref(false);
 const zoomKeyPressed = ref(false);
@@ -263,6 +265,132 @@ const assetsVisible = ref(false);
 const assetLibraryRef = ref<InstanceType<typeof assetLibrary>>();
 const edgeDisconnect = ref<{ id: string; x: number; y: number }>();
 const flow = useVueFlow(props.runtimeKey);
+const overview = computed(() => flow.viewport.value.zoom < 0.2);
+provide("deferNodePreviews", computed(() => overview.value && flow.nodes.value.length > 128));
+let draggingNodes = false;
+let previewsResumeAt = 0;
+provide("pauseNodePreviews", () => !canvasId.value || draggingNodes || flow.userSelectionActive.value || performance.now() < previewsResumeAt);
+provide(canvasChildrenKey, computed(() => indexChildren(flow.getNodes.value)));
+// 仅显式选择从 useNode 读取状态的插件可以跳过逐帧更新的坐标、尺寸和事件对象。
+function usesFlowProps(component: NodeTypesObject[string] | undefined) {
+  return !component || typeof component === "string" || !("flowProps" in component) || component.flowProps !== false;
+}
+const remoteNodeTypes = computed(() => {
+  const types = new Set<string>();
+  for (const node of flow.nodes.value) if (node.type?.startsWith("remote-")) types.add(node.type);
+  return [...types];
+});
+
+// addNodes/addEdges 已由 Vue Flow 校验和转换。纯新增批次按原顺序保留首个 ID，避免逐条扫描整张画布。
+function appendElements<T extends { id: string }>(elements: T[], changes: { item: T }[]) {
+  const ids = new Set(elements.map(element => element.id));
+  const additions = [];
+  for (const { item } of changes) {
+    if (ids.has(item.id)) continue;
+    ids.add(item.id);
+    additions.push(item);
+  }
+  elements.push(...additions);
+}
+
+function updateCanvasEdges(changes: EdgeChange[]) {
+  if (!changes.length) return;
+  // 框选只改变选中状态，端口连接关系没有变化。
+  if (changes.every(change => change.type === "select")) {
+    for (const change of changes) {
+      const edge = flow.findEdge(change.id);
+      if (edge) edge.selected = change.selected;
+    }
+    return;
+  }
+  if (changes.every(change => change.type === "add")) {
+    appendElements(flow.edges.value, changes);
+    // 交给 Vue Flow 刷新端口连接索引，不再重复应用新增事件。
+    flow.applyEdgeChanges([]);
+  } else {
+    flow.applyEdgeChanges(changes);
+  }
+}
+
+let dragFrame: number | undefined;
+let pendingPositions: NodePositionChange[] | undefined;
+let dragPreview: { elements: HTMLElement[]; toolbar: HTMLElement | null } | undefined;
+
+// 总览中无连线、无父子关系的多选可整体平移。复制、分组、吸附或位移不一致时沿用逐帧模型更新。
+function prepareDragPreview(nodes: GraphNode[]) {
+  const root = canvasElement.value;
+  if (!root || !overview.value || snapEnabled.value || nodes.length < 16 || !flow.nodesSelectionActive.value || !CSS.supports("translate", "1px")) return;
+  if (nodes.some(node => node.parentNode || node.isParent || node.expandParent || flow.connectionLookup.value.get(node.id)?.size)) return;
+  const ids = new Set(nodes.map(node => node.id));
+  const elements = Array.from(root.querySelectorAll<HTMLElement>(".vue-flow__node.selected"));
+  if (elements.length !== ids.size || elements.some(element => !ids.has(element.dataset.id ?? "") || element.style.translate)) return;
+  const rect = root.querySelector<HTMLElement>(".vue-flow__nodesselection-rect");
+  if (!rect) return;
+  elements.push(rect);
+  return { elements, toolbar: root.querySelector<HTMLElement>(".selectionToolbar") };
+}
+
+function renderDragPositions() {
+  dragFrame = undefined;
+  const changes = pendingPositions;
+  if (!dragPreview || !changes?.length || changes.length !== dragPreview.elements.length - 1) return flushDragPositions();
+  const { from, position } = changes[0];
+  const x = position.x - from.x;
+  const y = position.y - from.y;
+  if (changes.some(change => Math.abs(change.position.x - change.from.x - x) > 0.001 ||
+      Math.abs(change.position.y - change.from.y - y) > 0.001)) return flushDragPositions();
+  const offset = `${x}px ${y}px`;
+  for (const element of dragPreview.elements) element.style.translate = offset;
+  const zoom = flow.viewport.value.zoom;
+  if (dragPreview.toolbar) dragPreview.toolbar.style.translate = `${x * zoom}px ${y * zoom}px`;
+}
+
+function flushDragPositions() {
+  if (dragFrame !== undefined) cancelAnimationFrame(dragFrame);
+  dragFrame = undefined;
+  if (dragPreview) {
+    for (const element of dragPreview.elements) element.style.translate = "";
+    if (dragPreview.toolbar) dragPreview.toolbar.style.translate = "";
+    dragPreview = undefined;
+  }
+  const changes = pendingPositions;
+  pendingPositions = undefined;
+  if (changes) applyCanvasNodes(changes);
+}
+
+function updateCanvasNodes(changes: NodeChange[]) {
+  if (!changes.length) return;
+  // Vue Flow 每次发出完整拖动集合，松手事件只带 dragging=false，需要先落下最后一帧坐标。
+  // 拖动复制同步读取并复原原节点位置，仍逐次处理。
+  if (!dragCopy && changes.length >= 16 && changes.every((change): change is NodePositionChange =>
+    change.type === "position" && change.dragging === true && !!change.position && !!change.from)) {
+    pendingPositions = changes;
+    dragFrame ??= requestAnimationFrame(renderDragPositions);
+    return;
+  }
+  if (pendingPositions) flushDragPositions();
+  applyCanvasNodes(changes);
+}
+
+function applyCanvasNodes(changes: NodeChange[]) {
+  if (changes.every(change => change.type === "add")) return appendElements(flow.nodes.value, changes);
+  // 混合增删和自动扩展父节点需要完整列表，其余变更只交给命中的节点。
+  if (!changes.every(change => change.type !== "add" && change.type !== "remove") ||
+      changes.some(change => flow.findNode(change.id)?.expandParent)) {
+    flow.applyNodeChanges(changes);
+    return;
+  }
+  for (const change of changes) {
+    const node = flow.findNode(change.id);
+    if (!node) continue;
+    if (change.type === "select") node.selected = change.selected;
+    else if (change.type === "position") {
+      if (change.position) node.position = change.position;
+      if (change.dragging !== undefined) node.dragging = change.dragging;
+    } else applyNodeChanges([change], [node]);
+  }
+}
+
 const mediaResults = useMediaToolResults(flow);
 const persistentNodes = computed<GraphNode[]>((previous) => {
   const nodes = flow.nodes.value.filter(mediaResults.isPersistent);
@@ -280,16 +408,19 @@ onScopeDispose(anonymousData.observeCanvas(() => props.active && canvasId.value
   : undefined));
 let dragCopy: ReturnType<InstanceType<typeof selectionToolbar>["startDragCopy"]>;
 flow.onNodeDragStart(({ event, nodes }) => {
+  draggingNodes = true;
   dragCopy = undefined;
   if (!props.active || props.settingsVisible) return;
   const shortcuts = generalSettings.value.canvasShortcuts;
   const withEdges = shortcutPressed(event, shortcuts.duplicateOnDrag, pressedCodes);
   if (withEdges || shortcutPressed(event, shortcuts.copyOnDrag, pressedCodes)) {
     dragCopy = selectionToolbarRef.value?.startDragCopy(nodes.filter(mediaResults.isPersistent), withEdges);
-  }
+  } else dragPreview = prepareDragPreview(nodes);
 });
 flow.onNodeDrag(() => dragCopy?.update());
 flow.onNodeDragStop(({ nodes }) => {
+  draggingNodes = false;
+  flushDragPositions();
   const copy = dragCopy;
   dragCopy = undefined;
   if (copy) copy.finish();
@@ -847,8 +978,9 @@ function scheduleCanvasChange() {
 }
 
 const elementSaveWatchers = new Map<Node | Edge, () => void>();
-const nodeRuntimeFields = new Set([
+const separateNodeFields = new Set([
   "data",
+  "position",
   "computedPosition",
   "handleBounds",
   "selected",
@@ -874,7 +1006,7 @@ watch(
     for (const element of elements) {
       if (elementSaveWatchers.has(element)) continue;
       // 与 toObject 排除的运行态字段保持一致，其他自定义持久字段仍参与自动保存。
-      const runtimeFields = isNode(element) ? nodeRuntimeFields : edgeRuntimeFields;
+      const runtimeFields = isNode(element) ? separateNodeFields : edgeRuntimeFields;
       const stopFields = watch(
         () =>
           Object.keys(element)
@@ -883,6 +1015,10 @@ watch(
         scheduleCanvasChange,
         { deep: true, flush: "post" }
       );
+      // 拖动只跟踪坐标，避免每一帧深度遍历节点样式和插件自定义字段。
+      const stopPosition = isNode(element)
+        ? watch([() => element.position.x, () => element.position.y], scheduleCanvasChange, { flush: "post" })
+        : undefined;
       const stopData = watch(() => element.data, scheduleCanvasSave, { deep: true, flush: "post" });
       const stopName = isNode(element)
         ? watch(
@@ -924,6 +1060,7 @@ watch(
       }
       elementSaveWatchers.set(element, () => {
         stopFields();
+        stopPosition?.();
         stopData();
         stopName();
         stopDimensions();
@@ -937,6 +1074,7 @@ onScopeDispose(() => elementSaveWatchers.forEach((stop) => stop()));
 const movingSelectionViewport = ref(false);
 const resumeEdgeAnimations = debounce(() => { movingSelectionViewport.value = false; }, 150);
 watch(() => [viewport.value.x, viewport.value.y, viewport.value.zoom], () => {
+  previewsResumeAt = performance.now() + 120;
   scheduleCanvasSave();
   if (flow.getSelectedNodes.value.length > 1) {
     movingSelectionViewport.value = true;
@@ -958,6 +1096,10 @@ watch(
     resetCanvasKeys();
     // 同一实例只在重新装载画布时失效；重命名仅更新保存路径。
     if (directory !== previousDirectory || !fileName || !previousFileName) {
+      // 正常切换已在保存前提交最后一帧。强制切换时不能向新画布写入旧坐标。
+      pendingPositions = undefined;
+      if (dragFrame !== undefined) cancelAnimationFrame(dragFrame);
+      dragFrame = undefined;
       mediaResults.cancelAll();
       canvasController.abort(new Error("画布已重新加载，本次画布调用已停止"));
       canvasController = new AbortController();
@@ -988,6 +1130,7 @@ function flushCanvasSave(action?: () => Promise<void>): Promise<void> {
 
 async function saveCanvasState(action?: () => Promise<void>) {
   if (saveCancelled) throw new Error("画布保存已取消");
+  flushDragPositions();
   await Promise.all(persistentNodes.value.map((node) => useNodeEvent(node.id, flow).emit("save")));
   await nextTick();
   if (saveCancelled) throw new Error("画布保存已取消");
@@ -1333,6 +1476,14 @@ function refreshInstalled(event: WindowEventMap["toonflow:plugin-installed"]) {
 }
 
 const refreshNodeConfig = () => { void loadRemoteNodes(); };
+const initialNodeList = Promise.withResolvers<void>();
+void loadRemoteNodes();
+
+async function waitForNodes(types: Set<string>) {
+  await initialNodeList.promise;
+  // 等本画布用到的组件即可。加载失败仍由每个节点的错误边界处理。
+  await Promise.allSettled([...types].map(type => nodeLoads.get(type)));
+}
 
 onMounted(() => {
   // 在捕获阶段同步修饰键，避免节点编辑器截断 keydown/keyup 后缩放状态丢失或卡住。
@@ -1345,9 +1496,10 @@ onMounted(() => {
   document.addEventListener("copy", copyNode);
   document.addEventListener("beforecopy", beforeClipboard);
   document.addEventListener("beforepaste", beforeClipboard);
-  void loadRemoteNodes();
 });
 onBeforeUnmount(() => {
+  initialNodeList.resolve();
+  flushDragPositions();
   window.removeEventListener("keydown", updateCanvasKeys, true);
   window.removeEventListener("keyup", updateCanvasKeys, true);
   window.removeEventListener("blur", resetCanvasKeys);
@@ -1382,16 +1534,25 @@ provide("nodeModelMemory", {
     if (memory[type] !== key) settingsStorage.setItem("toonflow.nodeModels", JSON.stringify({ ...memory, [type]: key }));
   },
 });
-provide("workspaceFiles", () => {
-  const directory = project.value?.directory;
-  if (!directory) throw new Error("请先选择工作目录");
-  return useWorkspaceFiles(directory);
-});
-provide("workspaceDirectory", () => {
+function getWorkspaceDirectory() {
   const directory = project.value?.directory;
   if (!directory) throw new Error("请先选择工作目录");
   return directory;
+}
+const nodeFiles = computed(() => {
+  const files = useWorkspaceFiles(getWorkspaceDirectory());
+  let creatingAssets: Promise<void> | undefined;
+  return {
+    ...files,
+    mkdir(path: string) {
+      // 批量复制时节点同时初始化共享目录。只合并在途请求，子目录仍独立检查冲突。
+      if (path !== "assets") return files.mkdir(path);
+      return creatingAssets ??= files.mkdir(path).finally(() => { creatingAssets = undefined; });
+    },
+  };
 });
+provide("workspaceFiles", () => nodeFiles.value);
+provide("workspaceDirectory", getWorkspaceDirectory);
 provide("reloadRemoteNode", (type: string) => {
   const name = type.replace(/^remote-/, "");
   if (!type.startsWith("remote-") || !/^[a-z][a-zA-Z0-9]*$/.test(name)) throw new Error("节点类型无效");
@@ -1470,6 +1631,8 @@ async function loadRemoteNodes(reloadName?: string, requireReload = false) {
     // ACT: 安装事件合并到最新列表请求，避免连续更新不同节点时丢失较早的刷新名称。
     const reloadNames = new Set(nodeReloads);
     nodeReloads.clear();
+    // 下方 map 同步登记各节点的加载请求，等待列表的调用方在下一个微任务读取。
+    initialNodeList.resolve();
     await Promise.all(
       enabledNodes.map(async (node) => {
         const nodeType = `remote-${node.name}`;
@@ -1494,7 +1657,10 @@ async function loadRemoteNodes(reloadName?: string, requireReload = false) {
     if (requireReload) throw error;
     if (requestId === loadRequest) console.error("获取远端节点列表失败", error);
   } finally {
-    if (requestId === loadRequest) nodeListLoading.value = false;
+    if (requestId === loadRequest) {
+      initialNodeList.resolve();
+      nodeListLoading.value = false;
+    }
   }
 }
 
@@ -1562,6 +1728,23 @@ const defaultEdgeOptions = markRaw({
 
   &.compositingEnabled :deep(.vue-flow__transformationpane) {
     will-change: transform;
+  }
+
+  // 仅对尺寸已固定的内容区跳过屏外绘制，连接点和自适应高度节点始终参与测量。
+  :deep(.nodeSkeleton.resized .contentCard > .el-card__body) {
+    content-visibility: auto;
+  }
+
+  &.overview {
+    :deep(.nodeSkeleton .contentCard),
+    :deep(.nodeSkeleton .handleIcon) {
+      transition: none;
+      box-shadow: none;
+    }
+
+    :deep(.vue-flow__edge.animated .vue-flow__edge-path) {
+      animation-play-state: paused;
+    }
   }
 
   &.handMode :deep(.vue-flow__transformationpane),

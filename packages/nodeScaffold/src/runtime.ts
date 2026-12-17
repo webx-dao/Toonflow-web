@@ -6,6 +6,7 @@ export * from "./nodeInputs";
 export * from "./nodeEvent";
 export * from "./nodeTools";
 export * from "./workspaceFiles";
+export { useNodePreviewReady } from "./useNodePreviewReady";
 
 export * from "./nodeAi";
 export * from "./nodeModel";

@@ -2,9 +2,10 @@ import axios from "axios";
 import { actualPlatform } from "./platform";
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { registerApiLanguage } from "@/lib/i18n";
 
-type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
+export type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
 export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" };
 const client = axios.create({ baseURL: "/api/workspaces/files", headers: { "x-toonflow-workspace": "1" } });
 registerApiLanguage(client);
@@ -39,8 +40,8 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data.data;
   }
 
-  async function read(path: string) {
-    const { data } = await client.get<ArrayBuffer>("/read", { params: { directory: getDirectory(), path }, responseType: "arraybuffer" });
+  async function read(path: string, signal?: AbortSignal) {
+    const { data } = await client.get<ArrayBuffer>("/read", { params: { directory: getDirectory(), path }, responseType: "arraybuffer", signal });
     return data;
   }
 
@@ -59,13 +60,27 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data;
   }
 
-  function acquireUrl(path: string, mimeType?: string) {
+  async function previewKey(path: string, mimeType: string, signal: AbortSignal) {
+    // 仅本机独立模式复用标签页缩略图。每次先经工作区授权和文件版本校验，不保存目录、路径或签名。
+    if (publicWeb.value || currentUser.value || actualPlatform.isRemoteConnection || !crypto.subtle ||
+        !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return;
     const directory = getDirectory();
-    const key = JSON.stringify([directory, path, mimeType]);
+    const { headers } = await client.head("/read", { params: { directory, path }, signal });
+    if (!headers.etag) return;
+    const data = new TextEncoder().encode(JSON.stringify([directory, path, mimeType, headers.etag]));
+    const hash = await crypto.subtle.digest("SHA-256", data);
+    return btoa(String.fromCharCode(...new Uint8Array(hash)));
+  }
+
+  function acquireUrl(path: string, mimeType?: string, stream = false) {
+    const directory = getDirectory();
+    // 播放和取首帧允许浏览器按 Range 读取，不占用整段视频的 Blob 缓存。
+    const linked = (stream || linkedMedia) && /^(video|audio)\//.test(mimeType ?? "");
+    const key = JSON.stringify([directory, path, mimeType, linked]);
     let entry = fileUrls.get(key);
     if (!entry) {
       // ACT: 部分 Chromium 环境下 XHR 的 blob 响应在大文件（约 10 MB 起的视频）上会以 net::ERR_FAILED 失败，改读 ArrayBuffer 再自建 Blob；代价是读取时短暂占用双份内存。
-      const url = linkedMedia && /^(video|audio)\//.test(mimeType ?? "")
+      const url = linked
         ? client.post<{ data: { url: string } }>("/link", { directory, path }).then(({ data }) => data.data.url)
         : client.get<ArrayBuffer>("/read", { params: { directory, path }, responseType: "arraybuffer" })
           .then(({ data, headers }) => URL.createObjectURL(new Blob([data], { type: mimeType || String(headers["content-type"] || "") })));
@@ -168,5 +183,5 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
   }
 
   // ACT: 当前目录逐次读取；跨 await 或防抖的操作传入目录字符串，固定本次目标。
-  return { list, read, importImage, cloneProject, exportZip, acquireUrl, readText, readJson, readTextSnapshot, writeTextSnapshot, write, writeJson, rename, copy, reveal, remove, mkdir };
+  return { list, read, importImage, cloneProject, exportZip, acquireUrl, previewKey, readText, readJson, readTextSnapshot, writeTextSnapshot, write, writeJson, rename, copy, reveal, remove, mkdir };
 }

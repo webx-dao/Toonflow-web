@@ -28,7 +28,7 @@ import { IconCircleDashed } from "@tabler/icons-vue";
 import type { NodeConnectionFeedback, NodeHandle } from "@toonflow/nodes-scaffold/connection";
 import { useNodeInputs } from "@toonflow/nodes-scaffold/nodeInputs";
 import { getSelectionConnections } from "../selectionConnections";
-import { getSelectionTree } from "../selectionNodes";
+import { canvasChildrenKey, getSelectionTree } from "../selectionNodes";
 
 const props = defineProps<{ nodes?: GraphNode[] }>();
 const emit = defineEmits<{
@@ -36,6 +36,7 @@ const emit = defineEmits<{
   release: [event: PointerEvent, nodes: GraphNode[]];
 }>();
 const flow = useVueFlow();
+const childrenByParent = inject(canvasChildrenKey);
 const { getTargetEdges } = useNodeInputs(flow);
 const { getSelectedNodes, nodesSelectionActive, userSelectionActive, viewport } = flow;
 const selectionConnection = inject<ShallowRef<NodeConnectionFeedback | undefined>>("selectionConnection")!;
@@ -45,6 +46,7 @@ const dragNodes = shallowRef<GraphNode[]>([]);
 const connectionNodes = computed(() => getSelectionTree(
   dragNodes.value.length ? dragNodes.value : sourceNodes.value,
   flow.getNodes.value,
+  childrenByParent?.value,
 ).filter(node => node.type !== "canvasGroup"));
 const sourceIds = computed(() => new Set(connectionNodes.value.map(node => node.id)));
 const pointer = ref<{ x: number; y: number }>();
