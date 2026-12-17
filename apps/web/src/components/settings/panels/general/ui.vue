@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watchEffect } from "vue";
+import { ref, watchEffect } from "vue";
 import {
   IconSun,
   IconMoon,
@@ -152,6 +152,7 @@ import {
   IconRestore,
 } from "@tabler/icons-vue";
 import { defaultUiSettings, generalSettings, uiSettings, updateGeneralSettings, updateUiSettings } from "@/stores/settings";
+import { applyTheme } from "@/lib/appearance";
 import { isMobile } from "@/lib/platform";
 import canvasLayoutOptions from "@/components/canvasLayoutOptions.vue";
 import languageSelect from "@/components/languageSelect.vue";
@@ -169,7 +170,7 @@ const themes = [
   { value: "light", label: "浅色", description: "明亮清晰", icon: IconSun },
   { value: "dark", label: "深色", description: "沉浸创作", icon: IconMoon },
   { value: "system", label: "跟随系统", description: "自动切换", icon: IconDeviceDesktop },
-];
+] as const;
 const colors = [
   { value: "#409eff", label: "天空蓝" },
   { value: "#6366f1", label: "鸢尾紫" },
@@ -188,19 +189,8 @@ function captureThemeClickPoint(event: MouseEvent) {
   themeClickPoint = { x: event.clientX, y: event.clientY };
 }
 function changeTheme(value: string) {
-  const { x, y } = themeClickPoint;
-  const root = document.documentElement;
-  root.style.setProperty("--themeX", `${x}px`);
-  root.style.setProperty("--themeY", `${y}px`);
-  root.style.setProperty("--themeR", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
-  if (!document.startViewTransition) {
-    updateUiSettings({ theme: value });
-    return;
-  }
-  document.startViewTransition(async () => {
-    updateUiSettings({ theme: value });
-    await nextTick();
-  });
+  const theme = themes.find(item => item.value === value)?.value;
+  if (theme) applyTheme(theme, themeClickPoint);
 }
 </script>
 
