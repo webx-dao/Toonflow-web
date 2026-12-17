@@ -3,9 +3,42 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Toonflow</title>
+    <title>元镜视界</title>
+    <style>
+      html, body { margin: 0; background: #f6f6f2; }
+      html[data-boot="studio"], html[data-boot="studio"] body { background: #141414; }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f6f6f2;
+      }
+      html[data-boot="studio"] #boot { background: #141414; }
+      #boot img { width: 168px; height: auto; }
+    </style>
+    <script>
+      (function () {
+        var path = (location.hash || "#/").replace(/^#/, "").split("?")[0] || "/";
+        var studioPrefixes = ["/home", "/workspace", "/canvas", "/hello", "/multiTenant", "/signIn"];
+        var isStudio = studioPrefixes.some(function (prefix) {
+          return path === prefix || path.indexOf(prefix + "/") === 0;
+        });
+        document.documentElement.setAttribute("data-boot", isStudio ? "studio" : "portal");
+        var isPortal = path === "/" || path === "" || path.indexOf("/portal") === 0;
+        if (!isPortal) return;
+        var files = ["styles.css", "pages.css", "open-design-skin.css"];
+        if (path.indexOf("/portal/engine") === 0) files.push("emotion-engine.css");
+        for (var i = 0; i < files.length; i++) {
+          document.write('<link id="portal-css-' + files[i] + '" rel="stylesheet" href="./portal/' + files[i] + '">');
+        }
+      })();
+    </script>
   </head>
   <body>
+    <div id="boot"><img src="./portal/assets/yuanjing-logo.png" alt="" width="168" height="36" /></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

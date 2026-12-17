@@ -25,6 +25,8 @@ export default defineConfig(({ command }) => ({
     "import.meta.env.appVersion": JSON.stringify(appVersion),
   },
   server: {
+    // 经 Cloudflare 隧道/域名访问时必须放行，否则 Vite 直接 403 Blocked request
+    allowedHosts: ["toon.cdcdx.com", ".cdcdx.com", "localhost", "127.0.0.1"],
     proxy: {
       "/mcp": { target: serverOrigin, changeOrigin: false },
       "/a2a": { target: serverOrigin, changeOrigin: false },

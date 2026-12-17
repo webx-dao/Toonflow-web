@@ -16,6 +16,10 @@ const router = createRouter({
       component: () => import("@/pages/hello/index.vue"),
     },
     {
+      path: "/signIn",
+      component: () => import("@/pages/signIn/index.vue"),
+    },
+    {
       path: "/home",
       component: () => import("@/pages/home/index.vue"),
     },
