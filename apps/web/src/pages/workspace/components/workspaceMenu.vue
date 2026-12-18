@@ -5,7 +5,7 @@
         <el-button class="toolButton" text aria-label="退出项目" title="退出项目" @click="exitProject">
           <icon-logout :size="18" aria-hidden="true" />
         </el-button>
-        <el-button class="toolButton" text :aria-label="hasDesktopUpdate ? '设置，有新版本可用' : '设置'" title="设置" @click="emit('openSettings')">
+        <el-button class="toolButton" text :aria-label="settingsLabel" :title="settingsLabel" @click="emit('openSettings')">
           <el-badge isDot :hidden="!hasDesktopUpdate">
             <icon-settings :size="18" aria-hidden="true" />
           </el-badge>
@@ -16,11 +16,17 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { IconLogout, IconSettings } from "@tabler/icons-vue";
 import { hasDesktopUpdate } from "@/stores/desktopUpdate";
+import { setupEntry } from "@/lib/setupEntry";
 
 const emit = defineEmits<{ openSettings: [] }>();
+const settingsLabel = computed(() => {
+  const label = setupEntry.value ? "设置" : "通用设置";
+  return hasDesktopUpdate.value ? `${label}，有新版本可用` : label;
+});
 const router = useRouter();
 let leaving = false;
 

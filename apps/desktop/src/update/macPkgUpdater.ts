@@ -27,7 +27,7 @@ export default function createMacPkgUpdater(resourcesDirectory: string) {
     target = undefined;
     state.updateAvailable = false;
     state.updateReady = false;
-    throw new Error(t`磁盘上的 Toonflow 已更新，请退出并重新打开应用。`);
+    throw new Error(t`磁盘上的 元镜视界 已更新，请退出并重新打开应用。`);
   }
 
   function hasPrivateCache() {

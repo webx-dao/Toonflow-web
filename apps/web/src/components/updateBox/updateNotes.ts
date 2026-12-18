@@ -29,7 +29,7 @@ type ReleaseSection = {
 
 type ReleaseCategory = { title: string; sections: ReleaseSection[] };
 
-export const releaseIntro = markMessages("这次更新让大画布打开更快、缩放更流畅。白模预演可以根据剧本自动搭景和分镜。团队也能搭建自己的 Toonflow 站点，在同一张画布上实时协作。");
+export const releaseIntro = markMessages("这次更新让大画布打开更快、缩放更流畅。白模预演可以根据剧本自动搭景和分镜。团队也能搭建自己的 元镜视界 站点，在同一张画布上实时协作。");
 
 export const releaseCategories = markMessages<ReleaseCategory[]>([
   {
@@ -155,7 +155,7 @@ export const releaseCategories = markMessages<ReleaseCategory[]>([
         title: "跟着向导搭建站点",
         text: "在「设置 → 多租户能力」里点「开启多租户」，选择主机、访问方式、数据库和文件存储。向导里的网络示意图会跟着你的选择更新。",
         items: [
-          "选「这台电脑」直接运行时，可以用内置数据库和本机磁盘。创建管理员账号，保存登录信息，确认开启后重启 Toonflow。",
+          "选「这台电脑」直接运行时，可以用内置数据库和本机磁盘。创建管理员账号，保存登录信息，确认开启后重启 元镜视界。",
           "选「远程 Linux 服务器」时，可以复制启动命令或下载启动脚本，在服务器上直接运行或使用 Docker 部署。",
           "登录信息文件里有管理员初始密码和后台地址，请妥善保管。只把创作地址发给成员。",
           "首次登录后台后，跟着引导设置站点外观、接入模型。",
@@ -204,9 +204,9 @@ export const releaseCategories = markMessages<ReleaseCategory[]>([
       },
       {
         title: "接入模型并定价",
-        text: "在「供应商管理」里登录 Toonflow 账号，同步官方文本和媒体模型，也可以添加其他供应商。接着在「模型路由」里选择要开放的模型，到「模型定价」里设置价格。",
+        text: "在「供应商管理」里登录 元镜视界 账号，同步官方文本和媒体模型，也可以添加其他供应商。接着在「模型路由」里选择要开放的模型，到「模型定价」里设置价格。",
         images: [
-          { src: mtProvidersImage, alt: "供应商管理中的 Toonflow 登录入口" },
+          { src: mtProvidersImage, alt: "供应商管理中的 元镜视界 登录入口" },
           { src: modelRoutingImage, alt: "模型路由中同一个模型的优先和备用供应商" },
         ],
         items: [

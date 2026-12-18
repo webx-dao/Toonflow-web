@@ -155,7 +155,7 @@ export async function disableRedeemCodes(req: Request, ids: string[]) {
 function requireMember(req: Request) {
   assertAppRequest(req);
   const user = requestIdentity(req);
-  if (!user) throw Object.assign(new Error("请先登录 Toonflow"), { status: 401 });
+  if (!user) throw Object.assign(new Error("请先登录 元镜视界"), { status: 401 });
   return user;
 }
 

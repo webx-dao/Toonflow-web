@@ -1,9 +1,6 @@
 <template>
   <div class="multiTenantPage">
     <component :is="adminShell" v-if="adminShell" :modules="installedAdminModules" :request="http" :logoUrl="brandLogo" :siteName="site.name" :customLogo="customLogo" :creationUrl="creationUrl" :accountName="currentUser?.userName" :loggedOutSinceLoad="loggedOutSinceLoad" @authenticated="reload" @loggedOut="reload" @changePassword="passwordVisible = true" @siteChanged="applySite">
-      <template #sidebarSupport="{ compact }">
-        <businessContact sidebar :compact="compact" />
-      </template>
       <template #setupSupport>
         <businessContact support />
       </template>

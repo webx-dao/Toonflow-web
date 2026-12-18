@@ -23,7 +23,7 @@ const market = createMarket(dataDirectory, {
 function fail(message: string, status: number): never { throw Object.assign(new Error(message), { status }); }
 
 function currentUser(req: Request): Identity {
-  return requestIdentity(req) ?? fail("请先登录 Toonflow", 401);
+  return requestIdentity(req) ?? fail("请先登录 元镜视界", 401);
 }
 
 function localChannel(user: Identity): Channel {

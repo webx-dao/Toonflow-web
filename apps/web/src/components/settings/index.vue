@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="设置" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody @open="dialogOpen">
+  <el-dialog v-model="visible" :title="setupEntry ? '设置' : activePanel.label" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody @open="dialogOpen">
     <div class="settings" :class="{ memberSettings: publicWeb }">
       <aside class="sidebar" aria-label="设置分类">
         <template v-for="item in settingsPanels" :key="item.id">
@@ -53,6 +53,7 @@ import { hasDesktopUpdate } from "@/stores/desktopUpdate";
 import { brandName, currentUser, publicWeb } from "@/stores/multiTenant";
 import http from "@/lib/http";
 import { isMobile } from "@/lib/platform";
+import { setupEntry } from "@/lib/setupEntry";
 import {
   IconSettings,
   IconPhotoVideo,
@@ -75,7 +76,7 @@ const catalogFeature = useTenantFeature("models.catalog");
 const tenantPanels = useTenantItems("settings.panel");
 type SettingsPanel = { id: string; label: string; groupLabel?: string; icon: Component; component: Component; disabled?: boolean };
 const allSettingsPanels: SettingsPanel[] = [
-  { id: "account", label: "账号与余额", icon: IconUserCircle, component: defineAsyncComponent(() => import("./panels/account/index.vue")) },
+  { id: "account", label: "账号", icon: IconUserCircle, component: defineAsyncComponent(() => import("./panels/account/index.vue")) },
   { id: "general", label: "通用设置", icon: IconSettings, component: defineAsyncComponent(() => import("./panels/general/index.vue")) },
   {
     id: "languageModel",
@@ -110,7 +111,7 @@ const allSettingsPanels: SettingsPanel[] = [
 ];
 // 设置分类用独立的文案，不和登录框、表格里表示用户名的“账号”共用词条。
 const publicAccountPanel = { ...allSettingsPanels[0]!, get label() { return translate("我的账号"); } };
-const settingsPanels = computed(() => {
+const availablePanels = computed(() => {
   if (!publicWeb.value) return allSettingsPanels;
   const panels = allSettingsPanels.filter(item => ["account", "general", "about"].includes(item.id))
     .map(item => item.id === "account" ? publicAccountPanel : item);
@@ -120,14 +121,16 @@ const settingsPanels = computed(() => {
   }
   return panels;
 });
-const activePanel = shallowRef(settingsPanels.value[0]!);
+const settingsPanels = computed(() => setupEntry.value ? availablePanels.value : availablePanels.value.filter(item => item.id === "general"));
+const activePanel = shallowRef(availablePanels.value.find(item => item.id === "general") ?? availablePanels.value[0]!);
 const visible = defineModel<boolean>({ default: false });
 const panelContent = ref<HTMLElement>();
 let revealing: AbortController | undefined;
 let openSection = "";
+let openedByPanel = false;
 
-watch(settingsPanels, panels => {
-  const panel = panels.find(item => item.id === activePanel.value.id && !item.disabled);
+watch([settingsPanels, availablePanels], ([panels, available]) => {
+  const panel = available.find(item => item.id === activePanel.value.id && !item.disabled);
   activePanel.value = panel ?? panels[0]!;
   if (!panel) {
     openSection = "";
@@ -140,9 +143,10 @@ function loggedOut() { window.location.reload(); }
 
 // section 是面板里某个区块的元素 id（例如账号页的 mySubmissions），打开后把它滚到顶部。
 function openPanel(id: string, section = "") {
-  const panel = settingsPanels.value.find(item => item.id === id && !item.disabled);
+  const panel = availablePanels.value.find(item => item.id === id && !item.disabled);
   if (!panel) return false;
   activePanel.value = panel;
+  openedByPanel = true;
   if (visible.value) void nextTick(() => placeContent(section));
   else {
     openSection = section;
@@ -154,6 +158,11 @@ function openPanel(id: string, section = "") {
 // 弹窗关闭不销毁内容，会留着上次的滚动位置（包括定位区块时滚到的位置），所以每次打开都重新放：不带 section 回到顶部。
 // openPanel 只记下要定位的区块，统一在弹窗的 open 事件里放，这时内容已经渲染并显示出来。
 function dialogOpen() {
+  if (!openedByPanel) {
+    const general = availablePanels.value.find(item => item.id === "general" && !item.disabled);
+    if (general) activePanel.value = general;
+  }
+  openedByPanel = false;
   placeContent(openSection);
   openSection = "";
 }

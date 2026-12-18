@@ -1,4 +1,4 @@
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=200&section=header&text=Toonflow&fontSize=90&fontColor=ffffff&animation=fadeIn&fontAlignY=50" alt="Toonflow" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=200&section=header&text=元镜视界&fontSize=90&fontColor=ffffff&animation=fadeIn&fontAlignY=50" alt="元镜视界" width="100%" />
 
 <p>
   <a href="https://github.com/HBAI-Ltd/Toonflow-app">
@@ -45,13 +45,13 @@
 <div align="center">
 
 <p align="center">
-  <img src="../images/logo.png" alt="Logo ng Toonflow" width="120" height="120" />
+  <img src="../images/logo.png" alt="Logo ng 元镜视界" width="120" height="120" />
 </p>
 
 <a href="https://git.io/typing-svg">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com?font=Fira+Code&size=40&duration=3000&pause=1000&color=FFFFFF&center=true&vCenter=true&width=600&lines=Toonflow;AI%20Short%20Drama%20Studio;Turn%20ideas%20into%20stories" />
-    <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=40&duration=3000&pause=1000&color=000000&center=true&vCenter=true&width=600&lines=Toonflow;AI%20Short%20Drama%20Studio;Turn%20ideas%20into%20stories" alt="Toonflow · AI studio para sa maikling drama · Gawing kuwento ang mga ideya" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com?font=Fira+Code&size=40&duration=3000&pause=1000&color=FFFFFF&center=true&vCenter=true&width=600&lines=元镜视界;AI%20Short%20Drama%20Studio;Turn%20ideas%20into%20stories" />
+    <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=40&duration=3000&pause=1000&color=000000&center=true&vCenter=true&width=600&lines=元镜视界;AI%20Short%20Drama%20Studio;Turn%20ideas%20into%20stories" alt="元镜视界 · AI studio para sa maikling drama · Gawing kuwento ang mga ideya" width="600" />
   </picture>
 </a>
 
@@ -134,12 +134,12 @@
     <tr>
       <td width="50%" align="center">
         <a href="../images/gStar.png">
-          <img src="../images/gStar.png" alt="Sertipikong AtomGit G-Star No.540 ng Toonflow" width="100%" />
+          <img src="../images/gStar.png" alt="Sertipikong AtomGit G-Star No.540 ng 元镜视界" width="100%" />
         </a>
       </td>
       <td width="50%" align="center">
         <a href="../images/gvp.jpg">
-          <img src="../images/gvp.jpg" alt="Sertipikong Gitee GVP ng Toonflow" width="100%" />
+          <img src="../images/gvp.jpg" alt="Sertipikong Gitee GVP ng 元镜视界" width="100%" />
         </a>
       </td>
     </tr>
@@ -159,7 +159,7 @@
   <a href="https://www.bilibili.com/video/BV1z4sS6NEA3">Demo ng TrumanMap previs</a>
 </p>
 
-<p align="center">🔥 Ang mga short drama na binuo batay sa Toonflow ay umabot na sa milyon-milyon, sampu-sampung milyon, at higit 100 milyong views sa Hongguo. <a href="#works">Tingnan ang mga gawa</a></p>
+<p align="center">🔥 Ang mga short drama na binuo batay sa 元镜视界 ay umabot na sa milyon-milyon, sampu-sampung milyon, at higit 100 milyong views sa Hongguo. <a href="#works">Tingnan ang mga gawa</a></p>
 
 https://github.com/user-attachments/assets/56d81114-7521-454c-9ec9-972567eddda9
 
@@ -167,7 +167,7 @@ https://github.com/user-attachments/assets/56d81114-7521-454c-9ec9-972567eddda9
 
 ## 1. 💛 Mga Sponsor at Suporta
 
-Salamat sa mga sumusunod na katuwang sa pagsuporta sa open-source na proyektong Toonflow.
+Salamat sa mga sumusunod na katuwang sa pagsuporta sa open-source na proyektong 元镜视界.
 
 <table>
   <tr>
@@ -230,7 +230,7 @@ Salamat sa mga sumusunod na katuwang sa pagsuporta sa open-source na proyektong 
 
 ### Mga madalas itanong
 
-**Ano ang Toonflow?** Open-source na platform para sa AI short drama, AI comic at AI video.
+**Ano ang 元镜视界?** Open-source na platform para sa AI short drama, AI comic at AI video.
 
 **Libre ba?** MIT license at libreng i-self-host; maaaring may bayad ang third-party model API.
 
@@ -257,13 +257,13 @@ Awtomatikong shot at blocking ayon sa linya; live na larawan at subtitle sa moni
 https://github.com/user-attachments/assets/bb2f7bfe-46de-44ff-b3b3-95379f9d4b20
 
 <p align="center">
-  <a href="../images/screenshots/trumanMapTimeline.webp"><img src="../images/screenshots/trumanMapTimeline.webp" alt="Toonflow · I-paste ang script, may 3D previs agad" width="100%" /></a>
+  <a href="../images/screenshots/trumanMapTimeline.webp"><img src="../images/screenshots/trumanMapTimeline.webp" alt="元镜视界 · I-paste ang script, may 3D previs agad" width="100%" /></a>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><a href="../images/screenshots/trumanMapShot.webp"><img src="../images/screenshots/trumanMapShot.webp" alt="Toonflow · I-paste ang script, may 3D previs agad" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/trumanMapStreet.webp"><img src="../images/screenshots/trumanMapStreet.webp" alt="Toonflow · I-paste ang script, may 3D previs agad" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapShot.webp"><img src="../images/screenshots/trumanMapShot.webp" alt="元镜视界 · I-paste ang script, may 3D previs agad" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapStreet.webp"><img src="../images/screenshots/trumanMapStreet.webp" alt="元镜视界 · I-paste ang script, may 3D previs agad" width="100%" /></a></td>
   </tr>
 </table>
 
@@ -272,13 +272,13 @@ https://github.com/user-attachments/assets/bb2f7bfe-46de-44ff-b3b3-95379f9d4b20
 Pader ng lungsod, kalye, kanal, templo at bundok: higit 1,500 bagay.
 
 <p align="center">
-  <a href="../images/screenshots/trumanMapTown.webp"><img src="../images/screenshots/trumanMapTown.webp" alt="Toonflow · Walang-katapusang water town ng Jiangnan" width="100%" /></a>
+  <a href="../images/screenshots/trumanMapTown.webp"><img src="../images/screenshots/trumanMapTown.webp" alt="元镜视界 · Walang-katapusang water town ng Jiangnan" width="100%" /></a>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><a href="../images/screenshots/trumanMapAerial.webp"><img src="../images/screenshots/trumanMapAerial.webp" alt="Toonflow · Walang-katapusang water town ng Jiangnan" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/trumanMapTemple.webp"><img src="../images/screenshots/trumanMapTemple.webp" alt="Toonflow · Walang-katapusang water town ng Jiangnan" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapAerial.webp"><img src="../images/screenshots/trumanMapAerial.webp" alt="元镜视界 · Walang-katapusang water town ng Jiangnan" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapTemple.webp"><img src="../images/screenshots/trumanMapTemple.webp" alt="元镜视界 · Walang-katapusang water town ng Jiangnan" width="100%" /></a></td>
   </tr>
 </table>
 
@@ -286,8 +286,8 @@ Pader ng lungsod, kalye, kanal, templo at bundok: higit 1,500 bagay.
 
 <table>
   <tr>
-    <td width="50%"><a href="../images/screenshots/trumanMapSets.webp"><img src="../images/screenshots/trumanMapSets.webp" alt="Toonflow · 64 handang set + 80,000+ asset" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/trumanMapAssets.webp"><img src="../images/screenshots/trumanMapAssets.webp" alt="Toonflow · 64 handang set + 80,000+ asset" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapSets.webp"><img src="../images/screenshots/trumanMapSets.webp" alt="元镜视界 · 64 handang set + 80,000+ asset" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapAssets.webp"><img src="../images/screenshots/trumanMapAssets.webp" alt="元镜视界 · 64 handang set + 80,000+ asset" width="100%" /></a></td>
   </tr>
 </table>
 
@@ -295,12 +295,12 @@ Pader ng lungsod, kalye, kanal, templo at bundok: higit 1,500 bagay.
 
 <table>
   <tr>
-    <td width="50%"><a href="../images/screenshots/trumanMapRain.webp"><img src="../images/screenshots/trumanMapRain.webp" alt="Toonflow · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/trumanMapBrush.webp"><img src="../images/screenshots/trumanMapBrush.webp" alt="Toonflow · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapRain.webp"><img src="../images/screenshots/trumanMapRain.webp" alt="元镜视界 · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapBrush.webp"><img src="../images/screenshots/trumanMapBrush.webp" alt="元镜视界 · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="../images/screenshots/trumanMapWorld.webp"><img src="../images/screenshots/trumanMapWorld.webp" alt="Toonflow · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/trumanMapHome.webp"><img src="../images/screenshots/trumanMapHome.webp" alt="Toonflow · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapWorld.webp"><img src="../images/screenshots/trumanMapWorld.webp" alt="元镜视界 · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/trumanMapHome.webp"><img src="../images/screenshots/trumanMapHome.webp" alt="元镜视界 · Panahon, oras at lupain sa isang click" width="100%" /></a></td>
   </tr>
 </table>
 
@@ -312,29 +312,29 @@ Storyboard, four-view sheet, previs video, animatic at shot list, ibinabalik sa 
 
 <table>
   <tr>
-    <td width="50%"><a href="../images/screenshots/canvasNodeMenu.webp"><img src="../images/screenshots/canvasNodeMenu.webp" alt="Toonflow · Walang-hanggang canvas + AI assistant" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/canvasAgent.webp"><img src="../images/screenshots/canvasAgent.webp" alt="Toonflow · Walang-hanggang canvas + AI assistant" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/canvasNodeMenu.webp"><img src="../images/screenshots/canvasNodeMenu.webp" alt="元镜视界 · Walang-hanggang canvas + AI assistant" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/canvasAgent.webp"><img src="../images/screenshots/canvasAgent.webp" alt="元镜视界 · Walang-hanggang canvas + AI assistant" width="100%" /></a></td>
   </tr>
 </table>
 
 ### Tampok 7 | Video mula sa maraming reference
 
 <p align="center">
-  <a href="../images/screenshots/videoGenerationNode.webp"><img src="../images/screenshots/videoGenerationNode.webp" alt="Toonflow · Video mula sa maraming reference" width="100%" /></a>
+  <a href="../images/screenshots/videoGenerationNode.webp"><img src="../images/screenshots/videoGenerationNode.webp" alt="元镜视界 · Video mula sa maraming reference" width="100%" /></a>
 </p>
 
 ### Tampok 8 | Mga script document at workspace
 
 <p align="center">
-  <a href="../images/screenshots/canvasDocument.webp"><img src="../images/screenshots/canvasDocument.webp" alt="Toonflow · Mga script document at workspace" width="100%" /></a>
+  <a href="../images/screenshots/canvasDocument.webp"><img src="../images/screenshots/canvasDocument.webp" alt="元镜视界 · Mga script document at workspace" width="100%" /></a>
 </p>
 
 ### Tampok 9 | Home at asset library
 
 <table>
   <tr>
-    <td width="50%"><a href="../images/screenshots/home.webp"><img src="../images/screenshots/home.webp" alt="Toonflow · Home at asset library" width="100%" /></a></td>
-    <td width="50%"><a href="../images/screenshots/assetLibrary.webp"><img src="../images/screenshots/assetLibrary.webp" alt="Toonflow · Home at asset library" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/home.webp"><img src="../images/screenshots/home.webp" alt="元镜视界 · Home at asset library" width="100%" /></a></td>
+    <td width="50%"><a href="../images/screenshots/assetLibrary.webp"><img src="../images/screenshots/assetLibrary.webp" alt="元镜视界 · Home at asset library" width="100%" /></a></td>
   </tr>
 </table>
 
@@ -343,7 +343,7 @@ Storyboard, four-view sheet, previs video, animatic at shot list, ibinabalik sa 
 Higit pang plugin sa [web plugin market](https://api.toonflow.net/console/plugIn).
 
 <p align="center">
-  <a href="../images/screenshots/pluginMarket.webp"><img src="../images/screenshots/pluginMarket.webp" alt="Toonflow · Plugin market" width="100%" /></a>
+  <a href="../images/screenshots/pluginMarket.webp"><img src="../images/screenshots/pluginMarket.webp" alt="元镜视界 · Plugin market" width="100%" /></a>
 </p>
 
 ---
@@ -362,14 +362,14 @@ ARM64 device lang ang sinusuportahan ng Android app. I-download at i-install ang
 
 Awtomatikong tinutukoy at ini-install ng Windows installer ang WebView2. Kung agad na nagsasara ang app pagkatapos ng pag-install, manu-manong i-download at i-install ang runtime mula sa [pahina ng pag-download ng WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-Sa macOS (Apple Silicon), i-drag ang Toonflow papunta sa Applications at buksan ito. Hindi kailangang magpatakbo muna ng mga command sa terminal. Kung may babala sa seguridad ang macOS, sundin ang mga hakbang sa ibaba ayon sa pagkakasunod.
+Sa macOS (Apple Silicon), i-drag ang 元镜视界 papunta sa Applications at buksan ito. Hindi kailangang magpatakbo muna ng mga command sa terminal. Kung may babala sa seguridad ang macOS, sundin ang mga hakbang sa ibaba ayon sa pagkakasunod.
 
 <details>
-<summary><strong>Kung hindi ma-install o mabuksan ang Toonflow sa macOS</strong></summary>
+<summary><strong>Kung hindi ma-install o mabuksan ang 元镜视界 sa macOS</strong></summary>
 
-**1. Payagan ang Toonflow sa Privacy & Security**
+**1. Payagan ang 元镜视界 sa Privacy & Security**
 
-Kung may babalang hindi mapatunayan ang developer o hindi masuri ng Apple kung may mapaminsalang software ang app, subukan munang buksan ang Toonflow. Pagkatapos, pumunta sa System Settings → Privacy & Security, hanapin ang abisong na-block ang Toonflow, piliin ang Open Anyway, at kumpirmahin ayon sa mga tagubilin. Tingnan ang [opisyal na gabay ng Apple](https://support.apple.com/zh-cn/102445).
+Kung may babalang hindi mapatunayan ang developer o hindi masuri ng Apple kung may mapaminsalang software ang app, subukan munang buksan ang 元镜视界. Pagkatapos, pumunta sa System Settings → Privacy & Security, hanapin ang abisong na-block ang 元镜视界, piliin ang Open Anyway, at kumpirmahin ayon sa mga tagubilin. Tingnan ang [opisyal na gabay ng Apple](https://support.apple.com/zh-cn/102445).
 
 **2. Kung hinaharang pa rin ng quarantine, subukang alisin ang quarantine attribute**
 
@@ -488,7 +488,7 @@ Kapag nakita ang “服务启动成功” (matagumpay na nagsimula ang serbisyo)
 
 ### 4.5 Deployment sa Cloud
 
-Nagbibigay ang katuwang naming [AI Galaxy (智星云)](https://www.ai-galaxy.com/) ng opisyal na awtorisadong komersyal na Toonflow image na may handa nang environment. Tingnan ang [gabay na may mga larawan para sa deployment ng image](https://mp.weixin.qq.com/s/lq9X1ovQ1_TKeXMOLgicKg?scene=1).
+Nagbibigay ang katuwang naming [AI Galaxy (智星云)](https://www.ai-galaxy.com/) ng opisyal na awtorisadong komersyal na 元镜视界 image na may handa nang environment. Tingnan ang [gabay na may mga larawan para sa deployment ng image](https://mp.weixin.qq.com/s/lq9X1ovQ1_TKeXMOLgicKg?scene=1).
 
 ---
 
@@ -498,14 +498,14 @@ Nagbibigay ang katuwang naming [AI Galaxy (智星云)](https://www.ai-galaxy.com
 
 ### Mga Hit na Drama sa Hongguo
 
-🔥 Ang mga short drama na binuo batay sa Toonflow ay umabot na sa milyon-milyon, sampu-sampung milyon, at higit 100 milyong views sa Hongguo.
+🔥 Ang mga short drama na binuo batay sa 元镜视界 ay umabot na sa milyon-milyon, sampu-sampung milyon, at higit 100 milyong views sa Hongguo.
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/71164bdf-6abe-42d1-b38f-efd270056033" alt="Short drama na 《悍妻进门，扶起一屋软骨头》 na binuo batay sa Toonflow: 3.5 bilyong views sa Hongguo, 5 bilyon sa lahat ng platform" width="100%" />
+  <img src="https://github.com/user-attachments/assets/71164bdf-6abe-42d1-b38f-efd270056033" alt="Short drama na 《悍妻进门，扶起一屋软骨头》 na binuo batay sa 元镜视界: 3.5 bilyong views sa Hongguo, 5 bilyon sa lahat ng platform" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/2f94bc21-c261-4933-903f-7c7150defb6f" alt="Mga poster ng short drama na binuo batay sa Toonflow na may milyon-milyon hanggang higit 100 milyong views sa Hongguo" width="100%" />
+  <img src="https://github.com/user-attachments/assets/2f94bc21-c261-4933-903f-7c7150defb6f" alt="Mga poster ng short drama na binuo batay sa 元镜视界 na may milyon-milyon hanggang higit 100 milyong views sa Hongguo" width="100%" />
 </p>
 
 ### Mga commercial
@@ -533,7 +533,7 @@ Ang demo video ay naka-compress na 480p na bersyon.
 
 I-scan ang QR code upang kontakin ang assistant para sa imbitasyon sa grupo:
 
-<img src="../images/qr.png" alt="QR code ng komunidad ng Toonflow" height="400"/>
+<img src="../images/qr.png" alt="QR code ng komunidad ng 元镜视界" height="400"/>
 
 Maaari ring i-click ang icon upang sumali sa Discord:
 
@@ -545,15 +545,15 @@ O gamitin ang link ng imbitasyon: [https://discord.gg/HEjKmpNpAZ](https://discor
 
 ## 7. 💌 Makipag-ugnayan sa Amin
 
-📧 Email: [ltlctools@outlook.com](mailto:ltlctools@outlook.com?subject=Toonflow咨询)
+📧 Email: [ltlctools@outlook.com](mailto:ltlctools@outlook.com?subject=元镜视界咨询)
 
 ---
 
 ## 8. 📜 Lisensya ng Open Source
 
-Ang Toonflow ay nasa ilalim ng [Lisensyang MIT](../../LICENSE). Nananatiling sakop ng kani-kanilang lisensya at abiso sa copyright ang mga third-party dependency at asset.
+Ang 元镜视界 ay nasa ilalim ng [Lisensyang MIT](../../LICENSE). Nananatiling sakop ng kani-kanilang lisensya at abiso sa copyright ang mga third-party dependency at asset.
 
-[![Kasaysayan ng mga Star ng Toonflow](https://api.star-history.com/svg?repos=HBAI-Ltd/Toonflow-app&type=Date)](https://www.star-history.com/#HBAI-Ltd/Toonflow-app&Date)
+[![Kasaysayan ng mga Star ng 元镜视界](https://api.star-history.com/svg?repos=HBAI-Ltd/Toonflow-app&type=Date)](https://www.star-history.com/#HBAI-Ltd/Toonflow-app&Date)
 
 > **Sugnay na hindi retroaktibo**: Ang mga gumamit ng mga bersyon bago ang v1.0.8 sa ilalim ng AGPL-3.0 ay patuloy na sakop ng AGPL-3.0. Ang mga bersyong v1.0.8 hanggang v1.1.8 ay patuloy na sakop ng Apache-2.0 at ng karagdagang kasunduan nito. Hindi sakop ng pagbabagong ito sa lisensya ang mga gumagamit na iyon.
 
@@ -576,4 +576,4 @@ Copyright © 2026 北京爱阿科技有限公司
 
 </div>
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=90&section=footer" alt="Ibabang bahagi ng Toonflow" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=90&section=footer" alt="Ibabang bahagi ng 元镜视界" width="100%" />

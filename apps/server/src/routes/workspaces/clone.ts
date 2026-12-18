@@ -61,10 +61,10 @@ export default Router().post("/", validateFields(inputSchema.shape), async (req,
           && typeof edge.source === "string" && typeof edge.target === "string" && nodeIds.has(edge.source) && nodeIds.has(edge.target));
       } catch { return false; }
     });
-    if (!hasCanvas) throw Object.assign(new Error("项目包必须包含有效的 Toonflow 画布 JSON 文件"), { status: 400 });
+    if (!hasCanvas) throw Object.assign(new Error("项目包必须包含有效的 元镜视界 画布 JSON 文件"), { status: 400 });
     signal.throwIfAborted();
     let name = input.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "").slice(0, 80);
-    if (!name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = "Toonflow";
+    if (!name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = "元镜视界";
     if (projectId) {
       // 按解压后的实际总字节数核对一次，写入期间不重复计算尚未登记的目录。
       const total = paths.reduce((sum, path) => sum + files.get(path)!.byteLength, 0);

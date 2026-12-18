@@ -45,9 +45,8 @@
         <template #reference>
           <button type="button" class="actionButton">加入交流群</button>
         </template>
-        <q-r-code :value="communityUrl" :size="208" type="svg" color="#000000" bgColor="#ffffff" borderless role="img" aria-label="Toonflow 微信交流群与商务合作二维码" />
+        <q-r-code :value="communityUrl" :size="208" type="svg" color="#000000" bgColor="#ffffff" borderless role="img" aria-label="元镜视界 微信交流群与商务合作二维码" />
       </el-popover>
-      <providerBalances />
       <button type="button" class="actionButton iconButton" aria-label="按键指南" title="按键指南" aria-haspopup="dialog" @click="guideVisible = true">
         <icon-keyboard :size="18" aria-hidden="true" />
       </button>
@@ -84,14 +83,13 @@ import { brandLogo, brandName, customLogo, publicWeb } from "@/stores/multiTenan
 import { hasDesktopUpdate } from "@/stores/desktopUpdate";
 import { settingsOpener } from "@/stores/settings";
 import shortcutGuide from "@/components/shortcutGuide.vue";
-import providerBalances from "@/components/providerBalances.vue";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { isLocalDesktop, titleBarHeight } from "@/lib/platform";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 
 defineProps<{ platform: "windows" | "mac" | "browser" }>();
 
-// 交流群是 Toonflow 官方的；多租户站点有自己的名称与标识，标题栏不显示这个入口。
+// 交流群是 元镜视界 官方的；多租户站点有自己的名称与标识，标题栏不显示这个入口。
 const communityUrl = "https://work.weixin.qq.com/u/vc66e4c7f8432af0d8?v=5.0.13.84802&bb=c03c3ad130";
 const workspaceStore = useWorkspaceStore();
 const route = useRoute();

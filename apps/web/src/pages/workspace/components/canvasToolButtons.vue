@@ -30,7 +30,7 @@
             <el-button tag="a" text :icon="IconBook" href="https://qcn7xdsqgc4z.feishu.cn/docx/RXFqdgR2Xo0dXZxGfd0cZCGgnwf" target="_blank" rel="noopener noreferrer" @click="helpVisible = false">
               使用教程
             </el-button>
-            <el-button tag="a" text :icon="IconBug" href="https://docs.qq.com/smartsheet/form/EmvmQBrmlPmr%2Fss_vsqk2v%2FvhiGzE?tab=ss_vsqk2v" target="_blank" rel="noopener noreferrer" title="Toonflow 需求/BUG反馈表" @click="helpVisible = false">
+            <el-button tag="a" text :icon="IconBug" href="https://docs.qq.com/smartsheet/form/EmvmQBrmlPmr%2Fss_vsqk2v%2FvhiGzE?tab=ss_vsqk2v" target="_blank" rel="noopener noreferrer" title="元镜视界 需求/BUG反馈表" @click="helpVisible = false">
               汇报 BUG
             </el-button>
             <el-button text :icon="IconBrandWechat" @click="showContact('community')">加入交流群</el-button>
@@ -75,7 +75,7 @@ const canvasTools = markMessages({
 const currentTool = computed(() => canvasTools[selectedTool.value]);
 const toolHint = computed(() => `${translate(currentTool.value.label)} → ${translate(canvasTools[currentTool.value.next].label)}`);
 
-// 帮助菜单里都是 Toonflow 官方的教程、反馈表、交流群与商务合作；多租户站点有自己的名称与标识，不显示帮助按钮。
+// 帮助菜单里都是 元镜视界 官方的教程、反馈表、交流群与商务合作；多租户站点有自己的名称与标识，不显示帮助按钮。
 const hasHelp = computed(() => !publicWeb.value && props.buttons.includes("help"));
 const helpVisible = ref(false);
 const contactVisible = ref(false);

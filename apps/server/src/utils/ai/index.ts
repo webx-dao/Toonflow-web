@@ -40,7 +40,7 @@ function buildConfiguredModel(providerId: string, modelId: string, execution?: T
   const parsed = resolved ? providerSchema.safeParse(resolved.provider) : localProviderSchema.safeParse(getConfiguredProviders().find(item => item?.id === providerId));
   if (!parsed.success) {
     const official = providerId.toLowerCase() === "toonflow";
-    throw Object.assign(new Error(official ? "请先登录 Toonflow 账号并刷新供应商" : "请先在设置中配置模型供应商"), { status: official ? 401 : 400 });
+    throw Object.assign(new Error(official ? "请先登录 元镜视界 账号并刷新供应商" : "请先在设置中配置模型供应商"), { status: official ? 401 : 400 });
   }
   const provider = parsed.data;
   const model = resolved?.model ?? provider.models.find(item => item.id === modelId);
@@ -71,9 +71,10 @@ export function getLocalModelAuth({ provider, execution, baseUrl }: ConfiguredMo
 
 export async function listAiModels() {
   if (isEnabled()) return platformModels().textCatalog();
+  // ACT: 官方供应商的模型不在目录中展示，只保留自定义导入的；已保存的官方选择由各选择器回退到首个可用模型。
   return getConfiguredProviders().flatMap(item => {
     const parsed = localProviderSchema.and(z.object({ id: z.string().min(1), label: z.string() })).safeParse(item);
-    if (!parsed.success || isProviderDisabled("text", parsed.data.id)) return [];
+    if (!parsed.success || parsed.data.id.toLowerCase() === "toonflow" || isProviderDisabled("text", parsed.data.id)) return [];
     const provider = parsed.data;
     return provider.models.filter(model => model.id.trim()).sort(compareModelIndex).map(model => {
       const limits = getModelLimits(provider.id, model);
