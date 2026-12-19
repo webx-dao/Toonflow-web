@@ -101,7 +101,8 @@ async function refreshCaptcha() {
   originalCaptcha.value = "";
   loginForm.captcha = "";
   try {
-    const result = await http<Captcha>({ method: "GET", url: "/api/channel/user/getCaptcha", signal: request.signal });
+    // 时间戳参数破坏各级缓存：验证码必须与本次下发的答案同批次，缓存命中会导致答案错位。
+    const result = await http<Captcha>({ method: "GET", url: "/api/channel/user/getCaptcha", params: { v: Date.now() }, signal: request.signal });
     if (request.signal.aborted) return;
     captchaImage.value = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(result.svg)}`;
     originalCaptcha.value = result.captcha;

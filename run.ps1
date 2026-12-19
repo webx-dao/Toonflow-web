@@ -11,7 +11,7 @@ multiTenant 和 standalone 保存运行模式并自动重启。status 显示当�
 .EXAMPLE
 .\manageProject.ps1 build
 .EXAMPLE
-.\manageProject.ps1 start -port 3317
+.\manageProject.ps1 start -port 3000
 .EXAMPLE
 .\manageProject.ps1 test -projectRoot D:\toonflow
 #>
@@ -20,7 +20,7 @@ param(
   [ValidateSet("build", "compile", "start", "stop", "test", "restart", "multiTenant", "standalone", "status")]
   [string]$action,
   [ValidateRange(1, 65535)]
-  [int]$port = 3317,
+  [int]$port = 3000,
   [string]$projectRoot,
   [switch]$noBrowser
 )
