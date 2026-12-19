@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { aspectRatioPattern, getQuoteTotal, type Provider, type ProviderTaskData } from "@toonflow/providers";
 import type { GeneratedMedia, MediaGenerationRequest, MediaModel, MediaReference } from "@toonflow/tools-scaffold/runtime";
 import conf from "@/utils/conf";
-import { compareModelIndex, isProviderDisabled, withOfficialBalanceHint } from "@/utils/ai/provider";
+import { compareModelIndex, getAccountProvider, isProviderDisabled, withOfficialBalanceHint } from "@/utils/ai/provider";
 import { getMediaProvider, listMediaProviders, loadMediaProviderSource } from "@/utils/media/provider";
 import { lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 import { withWorkspaceWrite } from "@/utils/workspace/projects";
@@ -82,8 +82,9 @@ function imageOptions(value: unknown, pattern: RegExp) {
 export async function listMediaModels(): Promise<MediaModel[]> {
   if (isEnabled()) return platformModels().mediaCatalog();
   const installedProviders = await listMediaProviders();
-  // ACT: 模型能力以已安装源码为准，读取目录不请求在线预设；旧源码需更新后才能获得新增能力。官方供应商的模型不在目录中展示。
-  return installedProviders.filter(provider => provider.id.toLowerCase() !== "toonflow" && !isProviderDisabled("media", provider.id)).flatMap(provider => provider.models.toSorted(compareModelIndex).flatMap(model => {
+  installedProviders.sort((left, right) => Number(right.id === "toonflow") - Number(left.id === "toonflow"));
+  // ACT: 模型能力以已安装源码为准，读取目录不请求在线预设；旧源码需更新后才能获得新增能力。
+  return installedProviders.filter(provider => (provider.id !== "toonflow" || !!getAccountProvider()) && !isProviderDisabled("media", provider.id)).flatMap(provider => provider.models.toSorted(compareModelIndex).flatMap(model => {
     if (model.type !== "image" && model.type !== "video" && model.type !== "audio") return [];
     return [{
       providerId: provider.id, providerLabel: provider.label, modelId: model.id, label: model.label, type: model.type, tags: model.tags, icon: model.icon,

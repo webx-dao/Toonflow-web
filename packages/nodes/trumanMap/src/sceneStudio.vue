@@ -5081,6 +5081,7 @@ watch([sceneBrushSettings, sceneBrushPainting, sceneBrushSelecting], syncEditing
 watch(terrainMinRadius, min => { terrainRadius.value = Math.max(min, terrainRadius.value); });
 watch(navigationEnabled, enabled => viewport?.setNavigationEnabled(enabled));
 watch(modelKey, () => { thinkingLevel.value = ""; });
+watch(() => props.aiModels, models => { if (!selectedAiModel.value && models?.length) modelKey.value = hostModelKey(models[0]); }, { immediate: true });
 watch(worldSize, value => { worldSizeInput.value = String(value); });
 watch(reasoningLevels, levels => { if (thinkingLevel.value && !levels.includes(thinkingLevel.value)) thinkingLevel.value = ""; });
 // 手柄在拖动中被收起（锁定、换面板、取消选中）：元素一卸载就收不到松手事件，这里把拖动收干净，不留半截草稿和悬着的角标。

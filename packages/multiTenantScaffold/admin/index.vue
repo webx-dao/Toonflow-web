@@ -29,8 +29,7 @@
       <aside id="adminSidebar" class="sidebar" :aria-label="translate('超管后台')" @keydown.esc="escapeSidebar">
         <div class="sidebarHeader">
           <button class="sidebarBrand" type="button" :title="translate('返回官网首页')" :aria-label="translate('返回官网首页')" @click="openPortal">
-            <img class="sidebarLogo" :class="{ customLogo }" :src="logoUrl" :alt="brandName" />
-            <span class="brandName" :title="brandName">{{ brandName }}</span>
+            <img class="sidebarLogo" :src="sidebarLogoUrl" :alt="brandName" />
           </button>
           <button ref="sidebarToggle" class="sidebarToggle" type="button" :aria-label="toggleLabel" :title="toggleLabel" :aria-expanded="!compact" aria-controls="adminSidebar" @click="toggleSidebar">
             <icon-layout-sidebar-left-expand v-if="compact" :size="18" aria-hidden="true" />
@@ -186,6 +185,7 @@ const emit = defineEmits<{ authenticated: []; changePassword: []; loggedOut: [];
 const route = useRoute();
 const router = useRouter();
 const brandName = computed(() => props.siteName || "元镜视界");
+const sidebarLogoUrl = "/portal/assets/yuanjing-logo.png";
 
 function openPortal() {
   window.location.assign("/#/portal");
@@ -621,8 +621,7 @@ onBeforeUnmount(() => {
 
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; border-radius: var(--ui-radius); }
 
-        .sidebarLogo { flex-shrink: 0; width: 30px; height: 30px; object-fit: contain; .dark &:not(.customLogo) { filter: invert(1); } }
-        .brandName { overflow: hidden; font-size: 20px; font-weight: 600; letter-spacing: -0.5px; text-overflow: ellipsis; white-space: nowrap; }
+        .sidebarLogo { display: block; flex-shrink: 0; width: 148px; height: 28px; object-fit: contain; object-position: left center; }
       }
 
       .sidebarToggle {

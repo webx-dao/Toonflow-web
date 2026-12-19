@@ -2,7 +2,6 @@
   <div class="homePanel">
     <section class="creationPanel" aria-label="创建项目">
       <div class="brand">
-        <el-image class="brandLogo" :class="{ customLogo }" :src="brandLogo" fit="contain" :alt="brandName" />
         <h1>今天要做点什么？</h1>
       </div>
       <div v-if="agentAvailable" class="promptArea">
@@ -73,7 +72,7 @@ import modelPopover from "@/components/modelPopover.vue";
 import attachmentList from "@/components/agent/attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "@/components/agent/textAttachments";
 import type { AgentAttachment } from "@/components/agent/types";
-import { brandLogo, brandName, customLogo, publicWeb } from "@/stores/multiTenant";
+import { publicWeb } from "@/stores/multiTenant";
 import { missingModelHint, modelChoices } from "@/stores/settings";
 import { useTenantFeature } from "@/pages/multiTenant/tenantUi";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";

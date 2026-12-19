@@ -71,10 +71,9 @@ export function getLocalModelAuth({ provider, execution, baseUrl }: ConfiguredMo
 
 export async function listAiModels() {
   if (isEnabled()) return platformModels().textCatalog();
-  // ACT: 官方供应商的模型不在目录中展示，只保留自定义导入的；已保存的官方选择由各选择器回退到首个可用模型。
   return getConfiguredProviders().flatMap(item => {
     const parsed = localProviderSchema.and(z.object({ id: z.string().min(1), label: z.string() })).safeParse(item);
-    if (!parsed.success || parsed.data.id.toLowerCase() === "toonflow" || isProviderDisabled("text", parsed.data.id)) return [];
+    if (!parsed.success || isProviderDisabled("text", parsed.data.id)) return [];
     const provider = parsed.data;
     return provider.models.filter(model => model.id.trim()).sort(compareModelIndex).map(model => {
       const limits = getModelLimits(provider.id, model);

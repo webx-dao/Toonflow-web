@@ -3,8 +3,7 @@
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
         <button class="sidebarBrand" type="button" title="返回官网首页" aria-label="返回官网首页" @click="openPortal">
-          <el-image class="sidebarLogo" :class="{ customLogo }" :src="brandLogo" fit="contain" :alt="brandName" />
-          <span class="brandName" :title="brandName">{{ brandName }}</span>
+          <img class="sidebarLogo" :src="logoUrl" alt="元镜视界" />
         </button>
         <button class="sidebarToggle" type="button" :aria-label="sidebarCollapsed ? '展开侧栏' : '收起侧栏'" :title="sidebarCollapsed ? '展开侧栏' : '收起侧栏'" :aria-expanded="!sidebarCollapsed" aria-controls="homeSidebar" @click="sidebarCollapsed = !sidebarCollapsed">
           <icon-layout-sidebar-left-expand v-if="sidebarCollapsed" :size="18" aria-hidden="true" />
@@ -75,7 +74,8 @@ import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
 import { IconHome, IconCompass, IconFolder, IconPuzzle } from "@tabler/icons-vue";
 import { findNodeModel } from "@toonflow/nodes-scaffold/nodeAi";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
-import { brandLogo, brandName, currentUser, customLogo, publicWeb } from "@/stores/multiTenant";
+import { currentUser, publicWeb } from "@/stores/multiTenant";
+const logoUrl = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
 import { missingModelHint, modelChoices, refreshModelChoices, settingsOpener } from "@/stores/settings";
 import useWorkspaceFiles, { createProject as createServerProject } from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
@@ -279,7 +279,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
         .sidebarBrand {
           gap: 0;
 
-          .brandName { max-width: 0; opacity: 0; }
+          .sidebarLogo { width: 34px; object-fit: cover; }
         }
 
         .sidebarToggle { inset-inline-start: 9px; opacity: 0; }
@@ -352,23 +352,13 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; border-radius: var(--ui-radius); }
 
         .sidebarLogo {
+          display: block;
           flex-shrink: 0;
-          width: 30px;
-          height: 30px;
-          transition: opacity var(--sidebarFade) ease;
-
-          .dark &:not(.customLogo) { filter: invert(1); }
-        }
-
-        .brandName {
-          max-width: 150px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          font-size: 20px;
-          font-weight: 600;
-          letter-spacing: -0.5px;
-          white-space: nowrap;
-          transition: max-width var(--sidebarMotion) ease, opacity var(--sidebarFade) ease;
+          width: 148px;
+          height: 28px;
+          object-fit: contain;
+          object-position: left center;
+          transition: opacity var(--sidebarFade) ease, width var(--sidebarMotion) ease;
         }
       }
 
@@ -483,7 +473,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
         .sidebarBrand {
           gap: 0;
 
-          .brandName { max-width: 0; opacity: 0; }
+          .sidebarLogo { width: 34px; object-fit: cover; }
         }
 
         .sidebarToggle { display: none; }

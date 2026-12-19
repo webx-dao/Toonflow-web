@@ -179,9 +179,10 @@ export const toonflowAccountToken = computed(() => {
   const account = settings.value.toonflowAccount as { token?: unknown } | null | undefined;
   return typeof account?.token === "string" ? account.token.trim() : "";
 });
-// ACT: 只含自定义导入的供应商；官方账号供应商单独存放在 toonflowProvider，不在这里展示。
 export const customProviders = computed<CustomProvider[]>(() => {
   const providers = Array.isArray(settings.value.customProviders) ? [...settings.value.customProviders] : [];
+  const accountProvider = settings.value.toonflowProvider as CustomProvider | null | undefined;
+  if (toonflowAccountToken.value && (accountProvider?.id === "Toonflow" || accountProvider?.id === "toonflow")) providers.unshift(accountProvider);
   return providers.filter((item): item is CustomProvider => !!item && typeof item.id === "string" && typeof item.label === "string" && Array.isArray(item.models)
     && item.models.every((model: CustomProviderModel) => !!model && typeof model.id === "string" && typeof model.label === "string"));
 });

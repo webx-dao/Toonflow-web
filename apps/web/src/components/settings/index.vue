@@ -76,7 +76,7 @@ const catalogFeature = useTenantFeature("models.catalog");
 const tenantPanels = useTenantItems("settings.panel");
 type SettingsPanel = { id: string; label: string; groupLabel?: string; icon: Component; component: Component; disabled?: boolean };
 const allSettingsPanels: SettingsPanel[] = [
-  { id: "account", label: "账号", icon: IconUserCircle, component: defineAsyncComponent(() => import("./panels/account/index.vue")) },
+  { id: "account", label: "账号与余额", icon: IconUserCircle, component: defineAsyncComponent(() => import("./panels/account/index.vue")) },
   { id: "general", label: "通用设置", icon: IconSettings, component: defineAsyncComponent(() => import("./panels/general/index.vue")) },
   {
     id: "languageModel",
