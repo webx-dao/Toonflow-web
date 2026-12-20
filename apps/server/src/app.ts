@@ -52,6 +52,8 @@ export async function createApp({
   let startup = mode === undefined && initialStartup ? initialStartup : await readStartup(directory, mode);
   process.env.TOONFLOW_MODE = startup.mode;
   const { default: conf } = await import("@/utils/conf");
+  // 数据目录确定后再加载；模块会按公钥来源推断规则记住页面访问所用的公网地址。
+  const { rememberAppOrigin } = await import("@/utils/media/referenceUrl");
   const { prepareDeployment, deploymentInitialized } = await import("@/utils/multiTenant/deployment");
   for (let hop = 0; ; hop++) {
     await prepareDatabase(dirname(conf.path), startup);
@@ -138,7 +140,9 @@ export async function createApp({
   app.use(languageRequest);
   // ACT: 接口都是动态的，禁止 CDN 边缘缓存整份响应（含会话、验证码等按 Cookie 区分的接口）。
   // 个别路由仍用 Cache-Control 表达浏览器侧语义；这里的 CDN-Cache-Control/Surrogate-Control 只约束边缘节点。
-  app.use("/api", (_req: Request, res: Response, next: NextFunction) => {
+  app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+    // 异步媒体任务脱离请求对象后仍需公网取件地址，这里记下同主机的页面来源。
+    rememberAppOrigin(req);
     res.set({ "CDN-Cache-Control": "no-store", "Surrogate-Control": "no-store" });
     next();
   });

@@ -14,6 +14,7 @@ import { detectMimeType, readPriceReference } from "@/utils/media/priceReference
 import { platformModels } from "@/utils/ai/platformModels";
 import type { MediaUpstream, PlatformTarget } from "@/utils/ai/platformModels";
 import { isEnabled } from "@/utils/multiTenant/mode";
+import { publicOrigin, readReferenceUrl } from "@/utils/media/referenceUrl";
 import type { TaskLog } from "@/utils/media/taskLog";
 
 const maxMediaSize = 100 * 1024 * 1024;
@@ -364,7 +365,10 @@ async function executeMedia(
       invalid("模型暂时不可用，请联系管理员");
     }
     log?.enter("prepare");
-    const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, readReference, signal);
+    // 视频上游只接受公网 URL：推断到公网地址时把本地参考素材换成带时效签名的取件地址，
+    // 没配置公网地址（例如纯本机桌面端）仍沿用原有 base64 链路。
+    const read = mediaType === "video" && publicOrigin() ? readReferenceUrl : readReference;
+    const { type, ...parameters } = await prepareRequest<MediaInput>(directory, mediaType, upstreamRequest, read, signal);
     signal?.throwIfAborted();
     requireGenerationMode(task);
     // 任务已登记为执行中（移入回收站前的检查从这时起能看到它），真正请求上游前再核对一次项目，补上“接口已核对项目、任务还没登记”那段空隙。
