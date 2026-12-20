@@ -11,7 +11,9 @@ import type { Session } from "@/stores/multiTenant";
 import { applySite, brandLogo, brandName, cloudStorage, currentUser, customLogo, memberSession, publicWeb, site } from "@/stores/multiTenant";
 
 function readSession() {
-  return http<Session>({ method: "GET", url: "/api/multiTenant/session", headers: { "Accept-Language": locale.value } });
+  // 会话随登录态变化，绝不能被 CDN 缓存。除 no-store 外再加时间戳参数：
+  // 线上 CDN 曾把游客会话缓存后发给已登录用户，导致登录后仍回到登录页。
+  return http<Session>({ method: "GET", url: "/api/multiTenant/session", params: { v: Date.now() }, headers: { "Accept-Language": locale.value } });
 }
 
 export async function initializeMultiTenant(): Promise<{ session: Session; app?: App<Element>; stop?: () => void }> {

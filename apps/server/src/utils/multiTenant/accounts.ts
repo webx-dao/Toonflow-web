@@ -80,7 +80,8 @@ export function registrationEnabled() {
   return accessControl(() => accounts.registrationEnabled());
 }
 
-export const webAccountFields = { userName: adminAccountSchema, password: passwordSchema, captcha: z.string().regex(/^[a-zA-Z]{4}$/) };
+// captchaToken 是随验证码图片一起返回的加密答案，供不依赖 Cookie 的提交方式使用；老前端仍只提交 captcha，由 Cookie 兜底。
+export const webAccountFields = { userName: adminAccountSchema, password: passwordSchema, captcha: z.string().regex(/^[a-zA-Z]{4}$/), captchaToken: z.string().optional() };
 const captchaSecret = createSecret(dataDirectory);
 const captchaLifetime = 5 * 60 * 1000;
 
@@ -96,15 +97,18 @@ export async function createCaptcha(req: Request, res: Response, action: "login"
   const { options, purpose } = captchaScope(req, action);
   const { answer, svg } = drawCaptcha();
   const token = await captchaSecret.seal({ answer, expiresAt: Date.now() + captchaLifetime }, purpose);
+  // 保留 Cookie 通道以兼容老前端；同时把加密答案随图片返回，供新前端放进提交 body，彻底不依赖 Cookie。
   res.cookie("toonflowCaptcha", token, { ...options, maxAge: captchaLifetime, encode: String });
-  return svg;
+  return { svg, token };
 }
 
-// ACT: 用站点密钥加密短期 Cookie，各实例无需保存验证码。提交后清除浏览器的 Cookie，过期前不做全站核销。
+// ACT: 用站点密钥加密短期票据，各实例无需保存验证码。票据既可来自 Cookie（老前端），也可来自提交 body 的 captchaToken（新前端，不依赖 Cookie）。
 export async function verifyCaptcha(req: Request, res: Response, action: "login" | "register") {
   const { options, purpose } = captchaScope(req, action);
   res.clearCookie("toonflowCaptcha", options);
-  const value = await captchaSecret.open(cookie(req, "toonflowCaptcha"), purpose).catch(() => undefined);
+  // 优先取 body 里的 captchaToken；没有再回退到 Cookie，保证新旧前端都可用。
+  const supplied = (typeof req.body?.captchaToken === "string" && req.body.captchaToken) || cookie(req, "toonflowCaptcha");
+  const value = await captchaSecret.open(supplied, purpose).catch(() => undefined);
   if (!value || Number(value.expiresAt) <= Date.now() || value.answer !== req.body.captcha.toUpperCase()) {
     throw Object.assign(new Error("图形验证码错误或已失效，请重新输入"), { status: 400 });
   }

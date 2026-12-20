@@ -115,13 +115,13 @@ async function submit() {
     confirmationInput.value?.focus();
     return;
   }
-  const captcha = captchaInput.value?.read();
-  if (!captcha) return;
+  const solved = captchaInput.value?.read();
+  if (!solved) return;
   busy.value = true;
   requestError.value = "";
   try {
     const result = await props.request<{ user: UserIdentity }>({
-      method: "POST", url: `/api/multiTenant/${mode.value}`, data: { userName: name, password: password.value, captcha }, signal: controller.signal,
+      method: "POST", url: `/api/multiTenant/${mode.value}`, data: { userName: name, password: password.value, captcha: solved.captcha, captchaToken: solved.token }, signal: controller.signal,
     });
     password.value = "";
     passwordConfirm.value = "";

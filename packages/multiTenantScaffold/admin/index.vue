@@ -447,14 +447,14 @@ async function login() {
     passwordInput.value?.focus();
     return;
   }
-  const captcha = captchaInput.value?.read();
-  if (!captcha) return;
+  const solved = captchaInput.value?.read();
+  if (!solved) return;
   loggingIn.value = true;
   requestError.value = "";
   try {
     // 管理员与成员使用同一个登录接口；登录后由宿主重新读取账号身份。
     await props.request({
-      method: "POST", url: "/api/multiTenant/login", data: { userName: name, password: password.value, captcha }, signal: controller.signal,
+      method: "POST", url: "/api/multiTenant/login", data: { userName: name, password: password.value, captcha: solved.captcha, captchaToken: solved.token }, signal: controller.signal,
     });
     password.value = "";
     emit("authenticated");

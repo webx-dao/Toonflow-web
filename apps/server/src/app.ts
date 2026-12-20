@@ -105,7 +105,7 @@ export async function createApp({
     app.use((req, res, next) => {
       if (req.path === adminPath || req.path === adminPath + "/") {
         if (req.method !== "GET" && req.method !== "HEAD") return res.sendStatus(404);
-        return res.set({ "Cache-Control": "no-store", "Referrer-Policy": "strict-origin" }).sendFile(resolve(webRoot, "index.html"));
+        return res.set({ "Cache-Control": "no-store", "CDN-Cache-Control": "no-store", "Surrogate-Control": "no-store", "Referrer-Policy": "strict-origin" }).sendFile(resolve(webRoot, "index.html"));
       }
       // 只剥掉真实后台入口，继续走同一套接口、权限与审计，日志不含随机路径。
       if (req.path.startsWith(adminPath + "/api/")) {
@@ -136,6 +136,12 @@ export async function createApp({
   }
   app.use(cors());
   app.use(languageRequest);
+  // ACT: 接口都是动态的，禁止 CDN 边缘缓存整份响应（含会话、验证码等按 Cookie 区分的接口）。
+  // 个别路由仍用 Cache-Control 表达浏览器侧语义；这里的 CDN-Cache-Control/Surrogate-Control 只约束边缘节点。
+  app.use("/api", (_req: Request, res: Response, next: NextFunction) => {
+    res.set({ "CDN-Cache-Control": "no-store", "Surrogate-Control": "no-store" });
+    next();
+  });
   const { multiTenantAccess, prepareMultiTenant, moduleParser, moduleHandler } = await import("@/utils/multiTenant/runtime");
   app.locals.multiTenant.close = await prepareMultiTenant(webRoot);
   await deploymentInitialized();
@@ -167,7 +173,21 @@ export async function createApp({
   }));
   const { createA2aRouter } = await import("@/agent/a2a");
   app.use("/a2a", createA2aRouter());
-  app.use(express.static(webRoot));
+  // ACT: HTML 是部署版本的入口，边缘缓存住旧 HTML 会让浏览器拿到已删除的旧资源（发布即故障）。
+  // 因此 HTML 禁止边缘缓存、浏览器每次回源协商；带内容散列的静态资源才可长期缓存。
+  app.use(express.static(webRoot, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith(".html")) {
+        res.set({
+          "Cache-Control": "no-cache",
+          "CDN-Cache-Control": "no-store",
+          "Surrogate-Control": "no-store",
+        });
+      } else if (/-[0-9A-Za-z_-]{8,}\.[0-9a-z]+$/i.test(filePath)) {
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    },
+  }));
   // 没有对应接口的 /api 请求回统一格式的 404，不落到 Express 默认的英文 HTML；静态资源和页面路由不经过这里。
   // 这不是一次操作：多租户入口已登记的操作日志看到这个标记就不记。
   app.use("/api", (_request: Request, response: Response) => {

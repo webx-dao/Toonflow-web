@@ -26,11 +26,25 @@ const captcha = ref("");
 const image = ref("");
 const ready = ref(false);
 const error = ref("");
+// 加密答案票据，随验证码图片一起从响应头返回。提交时带给服务端，彻底不依赖 Cookie（CDN 可能剥离 Set-Cookie）。
+const token = ref("");
 
-function refresh() {
+async function refresh() {
   ready.value = false;
   captcha.value = error.value = "";
-  image.value = `${adminEntryPath()}/api/multiTenant/captcha?action=${props.action}&v=${Date.now()}`;
+  token.value = "";
+  const url = `${adminEntryPath()}/api/multiTenant/captcha?action=${props.action}&v=${Date.now()}`;
+  try {
+    const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    token.value = response.headers.get("X-Captcha-Token") ?? "";
+    // 把 SVG 直接内联显示，保证图片与票据来自同一次响应；即便没有票据头，Cookie 通道仍可工作。
+    image.value = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await response.text())}`;
+  } catch {
+    // 极端降级：fetch 不可用时退回传统 <img src>，由 Cookie 通道完成校验。
+    image.value = url;
+    token.value = "";
+  }
 }
 
 function onInput() {
@@ -45,7 +59,7 @@ function read() {
     input.value?.focus();
     return;
   }
-  return captcha.value;
+  return { captcha: captcha.value, token: token.value };
 }
 
 refresh();
