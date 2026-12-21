@@ -1,7 +1,6 @@
 <template>
   <el-config-provider :locale="elementLocale">
     <config-provider :globalConfig="tdesignLocale">
-      <appTitleBar v-if="titleBarPlatform" :platform="titleBarPlatform" />
       <!-- 换页不做渐变：渐变要先把旧页面淡到全透明再建新页面，中间必然空白。
         工作区和首页都常驻，来回切换只是把页面放回去；首页重建一次要一百多毫秒，换页会卡一下。 -->
       <router-view v-slot="{ Component: currentComponent }">
@@ -59,7 +58,7 @@ import tdesignAr from "tdesign-vue-next/es/locale/ar_KW";
 import { locale } from "@toonflow/i18n/vue";
 import type { updateSnapshot } from "@toonflow/contracts/desktop";
 import { chatLocale } from "@/lib/i18n";
-import { actualPlatform, isMobile, titleBarPlatform } from "@/lib/platform";
+import { actualPlatform, isMobile } from "@/lib/platform";
 import { uiSettings } from "@/stores/settings";
 import { desktopUpdateSnapshot, stopDesktopUpdateObservation } from "@/stores/desktopUpdate";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -70,13 +69,11 @@ import { useMediaCostReminder } from "@/lib/mediaCostReminder";
 import { useMcpControl } from "@/lib/mcpControl";
 import { useProviderBalances } from "@/lib/providerBilling";
 import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
-import appTitleBar from "@/components/appTitleBar.vue";
 import updateBox from "@/components/updateBox/index.vue";
 import { useUpdateBox } from "@/components/updateBox/useUpdateBox";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
 if (!publicWeb.value) useMcpControl();
-// 余额显示在标题栏，首页也看得到，订阅放在应用这一层。
 useProviderBalances();
 const workspaceStore = useWorkspaceStore();
 const costPrompt = useMediaCostReminder();
@@ -148,8 +145,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("drop", preventFileDrop);
 });
 
-// 页面高度按标题栏扣减，手机端没有标题栏，变量为 0。
-document.documentElement.style.setProperty("--titleBarHeight", titleBarPlatform ? "40px" : "0px");
+document.documentElement.style.setProperty("--titleBarHeight", "0px");
 
 const { currentZIndex } = useZIndex();
 // vue-stream-markdown 复用这个浮层容器，避免每次打开弹窗都修改整页继承的样式。

@@ -20,7 +20,7 @@
       </div>
       <div v-else class="welcomeContent">
         <h1 id="welcomeTitle">快速开始</h1>
-        <p class="description">登录 Toonflow 即可免配置快速开始，直接开启创作。</p>
+        <p class="description">登录 元镜视界 即可免配置快速开始，直接开启创作。</p>
         <accountPanel v-if="!loggedIn" class="accountContent" @loggedIn="startWithAccount" />
         <el-button v-else class="startButton" type="primary" :loading="saving" @click="completeSetup">开始使用</el-button>
         <div class="secondaryActions">
@@ -37,14 +37,13 @@
 
       <footer class="pageFooter">
         <el-button class="deviceLink" size="small" :icon="IconDevices" @click="mobileConnectVisible = true">{{ mobileConnectionLabel }}</el-button>
-        <p>© {{ new Date().getFullYear() }} Toonflow · 保留所有权利。</p>
+        <p>© {{ new Date().getFullYear() }} 元镜视界 · 保留所有权利。</p>
       </footer>
     </section>
     <div class="artPanel" aria-hidden="true">
-      <bg class="artBg" />
       <div class="artBrand">
-        <span class="artLogo" v-html="logoSvg" />
-        <span class="artName">Toonflow</span>
+        <img class="artLogo" :src="logoUrl" alt="元镜视界" />
+        <span class="artName">元镜视界</span>
       </div>
     </div>
     <mobileConnect v-model="mobileConnectVisible" />
@@ -60,8 +59,7 @@ import { customProviders, toonflowAccountToken } from "@/stores/settings";
 import { publicWeb } from "@/stores/multiTenant";
 import { useHelloStore } from "@/stores/hello";
 import anonymousData from "@/lib/anonymousData";
-import logoSvg from "@toonflow/assets/logo.svg?raw";
-import bg from "./bg.vue";
+import logoUrl from "@toonflow/assets/logoMark.png";
 import languageSelect from "@/components/languageSelect.vue";
 import { mobileConnectionLabel } from "@/lib/mobile";
 
@@ -274,10 +272,6 @@ async function completeSetup() {
     background: radial-gradient(ellipse at 76% 82%, #f3dcb1 0%, transparent 46%), radial-gradient(ellipse at 25% 52%, #667ab5 0%, transparent 52%),
       radial-gradient(ellipse at 90% 18%, #369889 0%, transparent 48%), linear-gradient(145deg, #123f38, #467f72 48%, #a8c9ad);
 
-    .artBg {
-      z-index: 0;
-    }
-
     .artBrand {
       position: relative;
       z-index: 1;
@@ -287,19 +281,11 @@ async function completeSetup() {
       color: #fff;
 
       .artLogo {
-        width: 44px;
-        height: 44px;
-        line-height: 0;
-
-        :deep(svg) {
-          display: block;
-          width: 100%;
-          height: 100%;
-        }
-
-        :deep(path) {
-          fill: #fff;
-        }
+        display: block;
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+        object-position: left center;
       }
 
       .artName {

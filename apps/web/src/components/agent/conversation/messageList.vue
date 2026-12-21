@@ -5,7 +5,7 @@
         <template #content>
           <section class="welcomeMessage" aria-label="开始新对话">
             <div class="welcomeHeader">
-              <span class="welcomeIcon" aria-hidden="true"><span class="welcomeLogo" :style="{ maskImage: `url(${logoUrl})` }" /></span>
+              <span class="welcomeIcon" aria-hidden="true"><img class="welcomeLogo" :src="brandLogo" alt="" /></span>
               <div>
                 <p class="welcomeLabel">你好，我是 {{ brandName }} 助手</p>
                 <h3>从一个想法开始</h3>
@@ -91,14 +91,13 @@
 import { computed, nextTick, onUpdated, ref, watch, type ComponentPublicInstance } from "vue";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
 import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconCalendarClock, IconChevronDown, IconChevronRight, IconCopy, IconCornerDownRight, IconMovie, IconPencil, IconPhoto, IconRefresh, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
-import logoUrl from "@toonflow/assets/logo.svg";
 import browserPanel from "@toonflow/tool-browser/panel";
 import { isBrowserTool } from "@toonflow/tool-browser/client";
 import type { AgentToolCall } from "@toonflow/contracts/agent/types";
 import chatItem from "@tdesign-vue-next/chat/es/chat-item";
 import chatReasoning from "@tdesign-vue-next/chat/es/chat-reasoning";
 import messageMarkdown from "@/components/messageMarkdown.vue";
-import { brandName } from "@/stores/multiTenant";
+import { brandLogo, brandName } from "@/stores/multiTenant";
 import attachmentList from "../attachmentList.vue";
 import mentionContent from "../mentionContent.vue";
 import { mentionPlainText } from "../mentionText";
@@ -283,12 +282,10 @@ const welcomeSuggestions = [
           color: var(--el-color-primary);
 
           .welcomeLogo {
+            display: block;
             width: 28px;
             height: 28px;
-            background: currentColor;
-            mask-size: contain;
-            mask-position: center;
-            mask-repeat: no-repeat;
+            object-fit: contain;
           }
         }
 

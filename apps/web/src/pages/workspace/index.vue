@@ -30,8 +30,8 @@
         :fileAction="performFileAction"
         :saveNode="saveDocumentNode" />
     </keep-alive>
-    <!-- 有标题栏时，退出（关闭项目标签）和设置都在标题栏上；手机端没有标题栏，才在左上角放这两个按钮。 -->
-    <workspaceMenu v-if="!titleBarPlatform" class="workspaceMenu" @openSettings="settingsVisible = true" />
+    <!-- 无自绘标题栏时，在左上角提供退出和设置入口。 -->
+    <workspaceMenu v-if="!titleBarPlatform" class="workspaceMenu" @openSettings="openSettings" />
     <div ref="workspaceTools" class="workspaceTools">
       <el-card v-if="activePanel === 'canvas' && canvasLayout.cornerSearch && canvasPanelRef?.canvasId" class="cornerSearch" shadow="never" :bodyStyle="{ display: 'flex', padding: '2px' }">
         <canvasToolButtons :buttons="['search']" placement="bottom" :ready="canvasPanelRef?.canvasReady && !workspaceDialogOpen" @search="canvasPanelRef?.openNodeSearch()" />
@@ -221,7 +221,7 @@ const workspaceControl: Parameters<typeof registerWorkspaceControl>[0] = {
 };
 // MCP 一次只控制一个工作区，标题栏的设置按钮也只打开这个工作区的设置，跟随显示中的项目登记与注销。
 let controlScope: EffectScope | undefined;
-const openSettings = () => { settingsVisible.value = true; };
+const openSettings = () => { settingsDialog.value?.openPanel("general"); };
 watch(() => props.active, active => {
   controlScope?.stop();
   controlScope = active ? effectScope() : undefined;
@@ -429,14 +429,6 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   &[data-agent-position="topRight"] {
     .workspaceTools .bottomTools .agentButton { top: 15px; bottom: auto; }
   }
-  @container canvasWorkspace (min-width: 1041px) {
-    &:has(.cornerSearch) :deep(.balanceMenuPanel),
-    &[data-agent-position="topRight"]:has(.agentButton) :deep(.balanceMenuPanel) {
-      right: 50px;
-      max-width: calc(50% - 140px);
-    }
-  }
-
   @container workspaceTools (max-width: 390px) {
     &[data-agent-position="bottomRight"] .workspaceTools .bottomTools .agentButton { bottom: 65px; }
   }

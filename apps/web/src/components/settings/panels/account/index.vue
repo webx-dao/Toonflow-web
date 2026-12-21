@@ -2,9 +2,9 @@
   <div class="accountPanel">
     <div v-if="account" class="overview" :aria-busy="overviewLoading">
       <section class="profileCard" aria-label="当前账户">
-        <div class="profileIcon"><img :src="logoUrl" alt="Toonflow" /></div>
+        <div class="profileIcon"><img :src="logoUrl" alt="元镜视界" /></div>
         <div class="profileInfo">
-          <h3>{{ account.nickname || "Toonflow 账号" }}</h3>
+          <h3>{{ account.nickname || "元镜视界 账号" }}</h3>
           <p v-if="account.contact">{{ account.contact }}</p>
         </div>
         <div class="profileActions">
@@ -95,10 +95,10 @@
     <section v-else class="authSection" aria-label="登录与注册">
       <div class="authContent">
         <header class="authHeader">
-          <div class="authLogo"><img :src="logoUrl" alt="Toonflow" /></div>
+          <div class="authLogo"><img :src="logoUrl" alt="元镜视界" /></div>
           <div class="authInfo">
-            <h3>Toonflow</h3>
-            <p>登录后直接使用 Toonflow</p>
+            <h3>元镜视界</h3>
+            <p>登录后直接使用 元镜视界</p>
           </div>
           <el-segmented v-model="authTab" class="authTabs" :options="authOptions" :disabled="submitting" block aria-label="登录或注册" />
         </header>
@@ -162,10 +162,10 @@ import { refreshToonflowProvider, saveSettings, settings, toonflowProviderError,
 import smsCodeButton from "./smsCodeButton.vue";
 import forgotPasswordDialog from "./forgotPasswordDialog.vue";
 import accountChart from "./accountChart.vue";
-import modelCatalog from "./modelCatalog.vue";
 import taskRecords from "./taskRecords.vue";
 import wallet from "./wallet.vue";
 import subAccounts from "./subAccounts.vue";
+import modelCatalog from "./modelCatalog.vue";
 
 type AccountData = {
   nickname: string;
@@ -185,14 +185,14 @@ const accountToken = computed(() => {
   return account.value && typeof saved?.token === "string" ? saved.token.trim() : "";
 });
 const accountTab = ref("overview");
-const catalog = ref<InstanceType<typeof modelCatalog>>();
-const modelsLoading = ref(false);
 const records = ref<InstanceType<typeof taskRecords>>();
 const recordsLoading = ref(false);
 const walletPanel = ref<InstanceType<typeof wallet>>();
 const walletLoading = ref(false);
 const subAccountsPanel = ref<InstanceType<typeof subAccounts>>();
 const subAccountsLoading = ref(false);
+const catalog = ref<InstanceType<typeof modelCatalog>>();
+const modelsLoading = ref(false);
 const accountOptions = [{ label: "总览", value: "overview" }, { label: "钱包", value: "wallet" }, { label: "任务记录", value: "taskRecords" }, { label: "凭证", value: "subAccounts" }, { label: "模型列表", value: "models" }];
 const previewData = ref<PreviewData>();
 const usageStatistics = ref<UsageStatistics>();
@@ -294,10 +294,10 @@ function refreshOverview() {
 function refreshAccount() {
   refreshOverview();
   void refreshToonflowProvider();
-  if (accountTab.value === "models") void catalog.value?.refresh();
   if (accountTab.value === "taskRecords") void records.value?.refresh();
   if (accountTab.value === "wallet") void walletPanel.value?.refresh();
   if (accountTab.value === "subAccounts") void subAccountsPanel.value?.refresh();
+  if (accountTab.value === "models") void catalog.value?.refresh();
 }
 
 async function refreshCaptcha() {

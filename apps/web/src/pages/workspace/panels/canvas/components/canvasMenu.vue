@@ -45,9 +45,6 @@
     </el-card>
     <div class="menuExtension"><slot /></div>
   </panel>
-  <panel v-if="!titleBarPlatform" class="balanceMenuPanel" position="top-right">
-    <providerBalances />
-  </panel>
   <el-dropdown ref="itemMenu" trigger="contextmenu" virtualTriggering :virtualRef="menuAnchor" placement="bottom-start" :showArrow="false" :persistent="false" :hideOnClick="false" :appendTo="canvasPicker" popperClass="canvasActionMenu" @command="handleItemCommand" @visibleChange="(opened: boolean) => { if (!opened) moveVisible = false; }">
     <template #dropdown>
       <el-dropdown-menu v-if="menuEntry">
@@ -83,9 +80,7 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
 import { findRemainingCanvas } from "../canvasFiles";
 import { lockCanvas, renameWithCanvasLocks } from "../canvasLocks";
-import providerBalances from "@/components/providerBalances.vue";
 import panelSwitcher from "@/pages/workspace/components/panelSwitcher.vue";
-// 余额有标题栏时显示在标题栏，没有标题栏（手机端）时才显示在画布右上角。
 import { titleBarPlatform } from "@/lib/platform";
 
 const props = defineProps<{
@@ -927,33 +922,14 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
   display: flex;
   align-items: center;
   gap: 8px;
-  // 面板切换按钮排在这一行里，不再占用顶部正中；这一行最多占到左半边，右半边留给余额。
+  // 面板切换按钮排在这一行里，不再占用顶部正中；这一行最多占到左半边。
   max-width: calc(50% - 21px);
 
   // 没有标题栏时，左上角还有工作区的退出和设置按钮，这一行排在它右边。
   .afterWorkspaceMenu { margin-left: 76px; }
 }
 
-.balanceMenuPanel.vue-flow__panel {
-  max-width: calc(50% - 90px);
-
-  // 余额浮在画布上时，底色和边框与画布上的其他悬浮卡片一致；横向滚动区域会把外阴影裁成矩形，不加阴影。
-  :deep(.providerBalances .balanceItem) {
-    background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-    border-color: var(--el-border-color-light);
-    backdrop-filter: blur(6px);
-
-    &:hover { background: var(--el-fill-color-light); }
-  }
-}
-
 @container canvasWorkspace (max-width: 1040px) {
-  .balanceMenuPanel.vue-flow__panel {
-    top: 50px;
-    max-width: calc(100% - 30px);
-  }
-
-  // 余额换到下一行后，这一行只需给右上角的搜索或 Agent 按钮留出位置。
   .canvasMenuPanel.vue-flow__panel { max-width: calc(100% - 76px); }
 }
 

@@ -80,7 +80,7 @@ async function restoreInstallRegistration(installDirectory: string) {
         }
         // ACT: 自动更新不经过 NSIS；仅补全缺失协议，已有注册（包括其他安装）保持不动。
         if (!protocolExists) {
-          for (const [key, value] of [[protocolKey, "URL:Toonflow Protocol"], [`${protocolKey}\\DefaultIcon`, `"${resolve(PATHS.RESOURCES_FOLDER, "app.ico")}",0`], [commandKey, command]]) {
+          for (const [key, value] of [[protocolKey, "URL:元镜视界 Protocol"], [`${protocolKey}\\DefaultIcon`, `"${resolve(PATHS.RESOURCES_FOLDER, "app.ico")}",0`], [commandKey, command]]) {
             await execFileAsync("reg.exe", ["add", key, "/ve", "/t", "REG_SZ", "/d", value, "/f"], { windowsHide: true });
           }
           await execFileAsync("reg.exe", ["add", protocolKey, "/v", "URL Protocol", "/t", "REG_SZ", "/d", "", "/f"], { windowsHide: true });
@@ -114,7 +114,7 @@ async function start() {
     if (process.platform === "darwin") {
       // ACT: WKWebView 的 Command 编辑快捷键由原生菜单角色交给当前响应者处理。
       ApplicationMenu.setApplicationMenu([
-        { label: "Toonflow", submenu: [
+        { label: "元镜视界", submenu: [
           { role: "about" },
           { type: "separator" },
           { role: "hide" },
@@ -185,9 +185,11 @@ async function start() {
     // ACT: 宽高分别限制在屏幕可用区域内，预留标题栏和边距，不固定比例。
     const width = Math.min(1280, workArea.width - 64);
     const height = Math.min(960, workArea.height - 64);
-    const customWindowsFrame = process.platform === "win32" && !connection.multiTenant;
+    // 系统标题栏由 Windows 管理边框，只有隐藏标题栏时才需要手动校正客户区。
+    const titleBarStyle = "default";
+    const customWindowsFrame = process.platform === "win32" && titleBarStyle !== "default";
     const mainWindow = new BrowserWindow({
-      title: "Toonflow",
+      title: "元镜视界",
       url: getMainWindowUrl(connection.port, connection.remote),
       navigationRules: JSON.stringify(getNavigationRules(connection.port)),
       // ACT: Windows SDK 未接管普通新窗口请求，在创建 WebView 弹窗前交给宿主。
@@ -229,11 +231,7 @@ async function start() {
         })();
       `,
       hidden: Boolean(splash),
-      // 页面绘制标题栏：mac 保留内嵌红绿灯，Windows 与 Linux 去掉系统标题栏但保留缩放边框。
-      // 多租户主机的页面不带桌面标记、不绘制标题栏，保留系统标题栏。
-      titleBarStyle: connection.multiTenant ? "default" : "hiddenInset",
-      // ACT: 偏移按 40px 标题栏让红绿灯垂直居中估算，未在真机校准；位置不对时调这里与标题栏左侧留白。
-      trafficLightOffset: { x: 6, y: 6 },
+      titleBarStyle,
       frame: {
         width,
         height,
@@ -252,7 +250,7 @@ async function start() {
       try {
         const result = await Utils.showMessageBox({
           type: "warning",
-          title: t`退出 Toonflow`,
+          title: t`退出 元镜视界`,
           message: t`退出后，正在运行的任务将被中断。确定要退出吗？`,
           buttons: [t`取消`, t`退出`],
           defaultId: 0,

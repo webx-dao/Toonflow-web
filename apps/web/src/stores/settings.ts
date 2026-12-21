@@ -361,7 +361,7 @@ async function rebaseSettings(signal?: AbortSignal) {
 // ACT: 只在切回窗口和收到 409 时核对账号；期间的后台自动保存，以及核对之后、读写之前的那一两个请求，仍可能写到别的标签页新登录的账号。要消除需由设置接口带回账号编号、保存时由服务端一并核对。
 async function sameAccount(signal?: AbortSignal) {
   if (!currentUser.value) return true;
-  const session = await http<{ user: { id: string } | null }>({ method: "GET", url: "/api/multiTenant/session", signal });
+  const session = await http<{ user: { id: string } | null }>({ method: "GET", url: "/api/multiTenant/session", params: { v: Date.now() }, signal });
   if (!session.user || session.user.id === currentUser.value.id) return true;
   window.location.reload();
   return false;

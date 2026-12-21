@@ -318,7 +318,7 @@
           <button type="submit" class="sendPrompt" :disabled="sendDisabled" :aria-label="aiController ? '排队发送' : editingMessageId ? '重发消息' : '发送给 Agent'" :title="sendTitle"><icon-arrow-up :size="17" /></button>
           </div>
         </div>
-        <p v-if="getPlatformName() || !modelsLoading && !aiModels?.length" class="modelHint">{{ getPlatformName() ? '当前站点暂未开放白模预演的 Agent，请联系管理员' : !generateAi ? '独立预览不连接 AI，请在 Toonflow 节点中使用。' : '请先在 Toonflow 设置中配置文本模型。' }}</p>
+        <p v-if="getPlatformName() || !modelsLoading && !aiModels?.length" class="modelHint">{{ getPlatformName() ? '当前站点暂未开放白模预演的 Agent，请联系管理员' : !generateAi ? '独立预览不连接 AI，请在 元镜视界 节点中使用。' : '请先在 元镜视界 设置中配置文本模型。' }}</p>
         <p v-if="voiceActive" class="voiceStatus" role="status">{{ voiceState === 'stopping' ? '正在完成识别…' : '正在听，点击停止后发送' }}</p>
         <p v-if="imagesReading" class="imageStatus" role="status">正在读取图片…</p>
       </form>
@@ -3985,7 +3985,7 @@ async function runNextQueued() {
 }
 function notifyDone() {
   if (!window.document.hidden || typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  try { new Notification(getPlatformName() || "Toonflow", { body: "Agent 已完成回复" }); }
+  try { new Notification(getPlatformName() || "元镜视界", { body: "Agent 已完成回复" }); }
   catch { /* 有的环境只允许 Service Worker 发通知 */ }
 }
 function formatFileSize(bytes: number) {
@@ -5081,6 +5081,7 @@ watch([sceneBrushSettings, sceneBrushPainting, sceneBrushSelecting], syncEditing
 watch(terrainMinRadius, min => { terrainRadius.value = Math.max(min, terrainRadius.value); });
 watch(navigationEnabled, enabled => viewport?.setNavigationEnabled(enabled));
 watch(modelKey, () => { thinkingLevel.value = ""; });
+watch(() => props.aiModels, models => { if (!selectedAiModel.value && models?.length) modelKey.value = hostModelKey(models[0]); }, { immediate: true });
 watch(worldSize, value => { worldSizeInput.value = String(value); });
 watch(reasoningLevels, levels => { if (thinkingLevel.value && !levels.includes(thinkingLevel.value)) thinkingLevel.value = ""; });
 // 手柄在拖动中被收起（锁定、换面板、取消选中）：元素一卸载就收不到松手事件，这里把拖动收干净，不留半截草稿和悬着的角标。
@@ -5615,7 +5616,7 @@ async function hostPrevis({ script }: StudioEventInput<"editorPrevisScript">) {
 }
 async function hostExport({ items, sprite, longEdge, to }: StudioEventInput<"editorExport">) {
   const destination = to ?? (props.exportCanvas ? "canvas" : "files");
-  if (destination === "canvas" && !props.exportCanvas) throw new Error("导出到画布要在 Toonflow 画布的节点里用；改用to:\"files\"存进工作区");
+  if (destination === "canvas" && !props.exportCanvas) throw new Error("导出到画布要在 元镜视界 画布的节点里用；改用to:\"files\"存进工作区");
   const files: File[] = [];
   fileSink = file => files.push(file);
   let result: Awaited<ReturnType<typeof runExport>>;
@@ -5636,7 +5637,7 @@ async function hostAgentChat(args: StudioEventInput<"editorAgentChat">): Promise
   if (performanceDraft.value) throw new Error("编辑器里正在画演绎路线，先完成或取消再发");
   if (locked.value) throw hostBusyError();
   const models = await hostEnsureModels();
-  if (!models.length) throw new Error(getPlatformName() ? "还没有可用的文本模型：请联系管理员开通" : "还没有可用的文本模型：先在 Toonflow 设置里添加模型");
+  if (!models.length) throw new Error(getPlatformName() ? "还没有可用的文本模型：请联系管理员开通" : "还没有可用的文本模型：先在 元镜视界 设置里添加模型");
   const model = args.model ? hostFindModel(args.model, models) : selectedAiModel.value ?? models[0]!;
   // 先校验再切换，校验失败不改用户对话框里选的模型。
   const levels = model.reasoningLevels?.filter(level => Object.hasOwn(thinkingLabels, level)) ?? [];

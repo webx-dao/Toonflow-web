@@ -1,4 +1,4 @@
-import { computed, createApp, defineAsyncComponent, h, shallowRef, type App } from "vue";
+import { computed, createApp, h, shallowRef, type App } from "vue";
 import { ElConfigProvider } from "element-plus";
 import { elementLocales } from "@toonflow/i18n/elementPlus";
 import { locale, translate } from "@toonflow/i18n/vue";
@@ -11,7 +11,9 @@ import type { Session } from "@/stores/multiTenant";
 import { applySite, brandLogo, brandName, cloudStorage, currentUser, customLogo, memberSession, publicWeb, site } from "@/stores/multiTenant";
 
 function readSession() {
-  return http<Session>({ method: "GET", url: "/api/multiTenant/session", headers: { "Accept-Language": locale.value } });
+  // 会话随登录态变化，绝不能被 CDN 缓存。除 no-store 外再加时间戳参数：
+  // 线上 CDN 曾把游客会话缓存后发给已登录用户，导致登录后仍回到登录页。
+  return http<Session>({ method: "GET", url: "/api/multiTenant/session", params: { v: Date.now() }, headers: { "Accept-Language": locale.value } });
 }
 
 export async function initializeMultiTenant(): Promise<{ session: Session; app?: App<Element>; stop?: () => void }> {
@@ -71,7 +73,6 @@ export async function initializeMultiTenant(): Promise<{ session: Session; app?:
     stopFetch = watchFetchResponses();
     return { session, stop };
   }
-  const defaultFilm = defineAsyncComponent(() => import("@/pages/hello/bg.vue"));
   const failedImage = shallowRef("");
   function renderPage() {
     const maintenance = current.value.maintenance;
@@ -83,8 +84,9 @@ export async function initializeMultiTenant(): Promise<{ session: Session; app?:
     const login = tenantWeb("memberShell")?.shell;
     if (!login || !hasTenantModule("identity")) return h(moduleUnavailable);
     const imageUrl = site.value.loginImageUrl;
+    const loginLogo = `${import.meta.env.BASE_URL}portal/assets/yuanjing-logo.png`;
     return h(login, {
-      ...shared, admin: !!adminPath,
+      ...shared, logoUrl: loginLogo, customLogo: true, admin: !!adminPath,
       registrationEnabled: !adminPath && !!tenantProvider("account.registration") && !!current.value.registrationEnabled,
       sessionExpired, onAuthenticated: () => window.location.reload(),
       notice: !adminPath && maintenance?.enabled ? [maintenance.message || translate("站点维护中，请稍后再来"),
@@ -93,11 +95,14 @@ export async function initializeMultiTenant(): Promise<{ session: Session; app?:
       art: () => imageUrl && imageUrl !== failedImage.value ? h("img", {
         key: imageUrl, src: imageUrl, alt: "",
         onError: () => { failedImage.value = imageUrl; },
-      }) : h(defaultFilm, { frameWidthRatio: 0.8 }),
+      }) : undefined,
     });
   }
   const app = createApp({ render: () => h(ElConfigProvider, { locale: elementLocales[locale.value] }, renderPage) });
-  const ui = computed(() => resolveUiSettings(site.value.defaults?.ui ?? {}));
+  const ui = computed(() => {
+    const resolved = resolveUiSettings(site.value.defaults?.ui ?? {});
+    return resolved.language === "system" ? { ...resolved, language: "zh-CN" as const } : resolved;
+  });
   app.onUnmount(registerLanguage(ui));
   app.onUnmount(registerAppearance(ui));
   return { session, stop, app };

@@ -41,7 +41,8 @@ function checkApiResponse(status: number, maintenance: unknown) {
   if (maintenance === "1") return window.location.reload();
   if (status !== 401 || currentUser.value?.role !== "user" || sessionCheck) return;
   // ACT: 插件连接令牌等其他校验也会返回 401，先读会话确认账号确实失效再刷新，避免刷新后同一请求又 401 而反复刷新。
-  sessionCheck = http<{ user: { id: string } | null }>({ method: "GET", url: "/api/multiTenant/session" })
+  // 会话接口带时间戳，避免读到 CDN 缓存的游客会话而误判为登录失效。
+  sessionCheck = http<{ user: { id: string } | null }>({ method: "GET", url: "/api/multiTenant/session", params: { v: Date.now() } })
     .then(session => {
       if (session.user?.id === currentUser.value?.id) return;
       // 换成了别的账号（例如另一个标签页重新登录）时刷新后直接进入创作端，主动退出（本页或别的标签页）时登录页也不说失效，这两种都不留标记。

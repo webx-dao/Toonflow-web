@@ -15,6 +15,11 @@ const router = createRouter({
       component: () => import("@/pages/hello/index.vue"),
     },
     {
+      path: "/signIn",
+      beforeEnter: () => publicWeb.value ? { path: "/home", replace: true } : true,
+      component: () => import("@/pages/signIn/index.vue"),
+    },
+    {
       path: "/home",
       component: () => import("@/pages/home/index.vue"),
     },

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 146" width="220" height="146" fill="none">
+  <defs>
+    <linearGradient id="yuanjingBarLeft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4fd0d4"/>
+      <stop offset="1" stop-color="#2aa7c8"/>
+    </linearGradient>
+    <linearGradient id="yuanjingBarMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ec8c4"/>
+      <stop offset="1" stop-color="#2fb7b0"/>
+    </linearGradient>
+    <linearGradient id="yuanjingBarRight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4ad39a"/>
+      <stop offset="1" stop-color="#2fbe86"/>
+    </linearGradient>
+  </defs>
+  <polygon fill="url(#yuanjingBarLeft)" points="0,0 43,14 43,130 0,145"/>
+  <polygon fill="url(#yuanjingBarMid)" points="87,30 109,37 131,30 131,115 109,108 87,115"/>
+  <polygon fill="url(#yuanjingBarRight)" points="175,15 219,0 219,145 175,130"/>
+</svg>

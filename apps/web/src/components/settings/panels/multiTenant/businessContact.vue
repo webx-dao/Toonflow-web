@@ -10,7 +10,7 @@
         </template>
       </button>
     </template>
-    <q-r-code class="largeQr" v-bind="qrOptions" :size="208" role="img" aria-label="Toonflow 商务微信二维码" />
+    <q-r-code class="largeQr" v-bind="qrOptions" :size="208" role="img" aria-label="元镜视界 商务微信二维码" />
   </el-popover>
   <section v-else class="businessContact" :class="{ support, compact }" :aria-labelledby="titleId">
     <div class="contactInfo">
@@ -18,7 +18,7 @@
       <h3 :id="titleId">{{ contactMessage }}</h3>
     </div>
     <div class="businessQr">
-      <q-r-code v-bind="qrOptions" :size="compact ? 74 : 128" role="img" aria-label="Toonflow 商务微信二维码" />
+      <q-r-code v-bind="qrOptions" :size="compact ? 74 : 128" role="img" aria-label="元镜视界 商务微信二维码" />
     </div>
   </section>
 </template>

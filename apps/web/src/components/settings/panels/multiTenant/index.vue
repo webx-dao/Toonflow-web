@@ -8,10 +8,10 @@
           <span v-if="!host.pending" class="teamIcon"><icon-users-group :size="26" stroke="1.6" aria-hidden="true" /></span>
           <div class="settingInfo">
             <h3 id="multiTenantModeTitle">
-              {{ host.pending ? "多租户设置已保存" : "和小伙伴一起用 Toonflow" }}
+              {{ host.pending ? "多租户设置已保存" : "和小伙伴一起用 元镜视界" }}
               <el-tag v-if="host.pending" class="pendingTag" type="warning" size="small" effect="plain">{{ translate("重启后生效") }}</el-tag>
             </h3>
-            <p v-if="host.pending" class="description">重启 Toonflow 后，打开登录信息文件里的后台地址。撤销开启会保留管理员账号和存储设置。</p>
+            <p v-if="host.pending" class="description">重启 元镜视界 后，打开登录信息文件里的后台地址。撤销开启会保留管理员账号和存储设置。</p>
             <template v-else>
               <p class="description">用这台电脑、其他电脑或远程服务器搭建站点。你和小伙伴都通过浏览器登录。</p>
               <p class="description">单机项目和设置会原样保留，不会带到团队站点。</p>

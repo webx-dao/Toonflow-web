@@ -1,9 +1,9 @@
 <template>
   <div class="about">
     <div class="brand">
-      <div class="brandMark"><img class="brandLogo" :src="logoUrl" alt="Toonflow Logo" /></div>
+      <div class="brandMark"><img class="brandLogo" :src="logoUrl" alt="元镜视界 Logo" /></div>
       <div class="brandInfo">
-        <h3>Toonflow</h3>
+        <h3>元镜视界</h3>
         <div class="brandMeta">
           <span v-if="currentVersion">v{{ currentVersion }}</span>
           <el-tag v-if="clientBuild?.channel || snapshot?.channel" type="info" size="small" round>{{ clientBuild?.channel || snapshot?.channel }}</el-tag>
@@ -86,7 +86,7 @@
             bgColor="#ffffff"
             borderless
             role="img"
-            aria-label="Toonflow 微信交流群与商务合作二维码" />
+            aria-label="元镜视界 微信交流群与商务合作二维码" />
         </el-popover>
       </div>
     </el-card>
@@ -118,7 +118,7 @@
             bgColor="#ffffff"
             borderless
             role="img"
-            aria-label="Toonflow 商务合作二维码" />
+            aria-label="元镜视界 商务合作二维码" />
         </el-popover>
       </h3>
       <div v-if="sponsors.length" class="sponsorGrid" @keydown.esc="closeSponsor">
@@ -234,7 +234,7 @@ import {
   IconBrandWechat,
   IconQrcode,
 } from "@tabler/icons-vue";
-import logoUrl from "@toonflow/assets/logo.svg";
+import logoUrl from "@toonflow/assets/logoMark.png";
 import type { Sponsor } from "@toonflow/contracts/channel";
 import http from "@/lib/http";
 import { saveSettings } from "@/stores/settings";
@@ -254,7 +254,7 @@ import {
 const messageMarkdown = defineAsyncComponent(() => import("@/components/messageMarkdown.vue"));
 const privacy = defineAsyncComponent(() => import("./privacy.vue"));
 const repositoryUrl = "https://github.com/HBAI-Ltd/Toonflow-app";
-// 仓库、交流群、赞助商都是 Toonflow 官方的；多租户站点有自己的名称与标识，不显示这些卡片。
+// 仓库、交流群、赞助商都是 元镜视界 官方的；多租户站点有自己的名称与标识，不显示这些卡片。
 const communityUrl = "https://work.weixin.qq.com/u/vc66e4c7f8432af0d8?v=5.0.13.84802&bb=c03c3ad130";
 const clientBuild = ref<{ version: string; channel: string }>();
 const currentVersion = computed(() => actualPlatform.isDesktop && actualPlatform.isRemoteConnection
@@ -289,7 +289,7 @@ const resultMessage = computed(() => {
   if (checking.value) return translate("正在获取最新版本信息…");
   if (action.value === "read") return translate("正在确认客户端的更新状态，请稍候…");
   if (snapshot.value?.usesSystemInstaller && (action.value === "apply" || snapshot.value.updateReady)) {
-    return translate("打开安装器后，请保存工作并退出 Toonflow。安装完成后重新打开应用。");
+    return translate("打开安装器后，请保存工作并退出 元镜视界。安装完成后重新打开应用。");
   }
   if (action.value === "apply") return translate("客户端即将关闭，更新完成后会自动重新打开。");
   if (working.value) return translate("正在下载并校验更新包，可以关闭此弹窗继续使用。");
@@ -407,19 +407,15 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
       display: grid;
       place-items: center;
       flex-shrink: 0;
-      width: 60px;
-      height: 60px;
+      width: 56px;
+      height: 56px;
       border-radius: calc(var(--ui-radius) * 1.5);
       background: var(--el-fill-color-light);
 
       .brandLogo {
-        width: 42px;
-        height: 42px;
+        width: 36px;
+        height: 36px;
         object-fit: contain;
-
-        .dark & {
-          filter: invert(1);
-        }
       }
     }
 
