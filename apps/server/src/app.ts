@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { lstat, readdir, unlink } from "@toonflow/file";
 import type { Request, Response, NextFunction } from "express";
 import buildRoute from "@/core";
-import { errorFromCause } from "@/lib/responseFormat";
+import { errorFromCause, isClientAbort } from "@/lib/responseFormat";
 import desktopRequest from "@/lib/desktop";
 import { getRuntimePlatform } from "@/lib/platform";
 import initializePlugins from "@/utils/plugins/initialize";
@@ -109,7 +109,10 @@ export async function createApp({
     app.use((req, res, next) => {
       if (req.path === adminPath || req.path === adminPath + "/") {
         if (req.method !== "GET" && req.method !== "HEAD") return res.sendStatus(404);
-        return res.set({ "Cache-Control": "no-store", "Referrer-Policy": "strict-origin" }).sendFile(resolve(webRoot, "index.html"));
+        return res.set({ "Cache-Control": "no-store", "Referrer-Policy": "strict-origin" }).sendFile(resolve(webRoot, "index.html"), error => {
+          // 页面加载中途刷新或关闭浏览器不算服务端故障。
+          if (error && !req.aborted && !res.destroyed && (error as NodeJS.ErrnoException).code !== "ECONNABORTED") next(error);
+        });
       }
       // 只剥掉真实后台入口，继续走同一套接口、权限与审计，日志不含随机路径。
       if (req.path.startsWith(adminPath + "/api/")) {
@@ -144,6 +147,20 @@ export async function createApp({
   app.locals.multiTenant.close = await prepareMultiTenant(webRoot);
   await deploymentInitialized();
   app.use(multiTenantAccess);
+  // ACT: 生产环境不逐条记录访问日志，只记录慢请求（≥1s）和 5xx，避免日志无限增长；更细的链路追踪需接入日志工具。
+  if (!getRuntimePlatform().development) {
+    app.use((req, res, next) => {
+      const startedAt = Date.now();
+      res.on("finish", () => {
+        const duration = Date.now() - startedAt;
+        if (res.statusCode >= 500 || duration >= 1000) {
+          const user = res.locals.multiTenantUser as { id?: string } | undefined;
+          console.log(`[访问] ${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms${user?.id ? ` 用户=${user.id}` : ""}`);
+        }
+      });
+      next();
+    });
+  }
   app.use(pluginSyncTrigger);
   const { initializePluginServerRuntime } = await import("@/utils/pluginServer");
   initializePluginServerRuntime(app);
@@ -186,10 +203,18 @@ export async function createApp({
 
   // 错误处理
   app.use((err: Error & { status?: number }, request: Request, response: Response, next: NextFunction) => {
+    // 客户端在传输途中断开（取消请求、关闭页面、拖动视频进度）：响应已经写不回去，不算服务端故障，也不再交给默认处理打印堆栈。
+    if (request.aborted || response.destroyed || isClientAbort(err)) {
+      if (!response.writableEnded && !response.destroyed) response.end();
+      return;
+    }
     if (response.headersSent) return next(err);
     const body = errorFromCause(err);
     // ACT: 4xx 是已回给调用方的预期失败（如先读后建的 ENOENT、幂等建目录的 EEXIST），只记录 5xx，避免淹没真正的服务端错误。
-    if (body.code >= 500) console.error(err);
+    if (body.code >= 500) {
+      const user = response.locals.multiTenantUser as { id?: string } | undefined;
+      console.error(`[错误] ${new Date().toISOString()} ${request.method} ${request.originalUrl}${user?.id ? ` 用户=${user.id}` : ""}`, err);
+    }
     response.status(body.code).json(body);
   });
 

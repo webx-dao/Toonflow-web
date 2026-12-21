@@ -80,3 +80,10 @@ async function shutdown() {
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+// ACT: 未捕获异常和未处理的 Promise 拒绝统一带时间戳记录到错误日志，不因单个请求或后台任务的意外让整个服务退出；数据损坏类异常需人工排查。
+process.on("uncaughtException", error => {
+  console.error(`[未捕获异常] ${new Date().toISOString()}`, error);
+});
+process.on("unhandledRejection", reason => {
+  console.error(`[未处理拒绝] ${new Date().toISOString()}`, reason);
+});

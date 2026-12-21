@@ -144,10 +144,25 @@ function openProjectStudio([string]$mode) {
   }
 }
 
+function rotateServerLogs {
+  # ACT: 仅在启动时轮转，保留最近 5 份；服务长期不重启时单个日志仍会持续增长，后续可改为按大小轮转。
+  foreach ($name in "masterServer.log", "masterServerError.log") {
+    $log = Join-Path $projectRoot "build\$name"
+    if (!(Test-Path -LiteralPath $log) -or (Get-Item -LiteralPath $log).Length -eq 0) { continue }
+    Remove-Item -LiteralPath "${log}.5" -Force -ErrorAction SilentlyContinue
+    for ($index = 4; $index -ge 1; $index--) {
+      $from = "${log}.$index"
+      if (Test-Path -LiteralPath $from) { Move-Item -LiteralPath $from -Destination "${log}.$($index + 1)" -Force }
+    }
+    Move-Item -LiteralPath $log -Destination "${log}.1" -Force
+  }
+}
+
 function startProjectServer([string]$expectedMode) {
   if ([System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port) {
     throw "端口 $port 已被占用，请改用其他 -port。"
   }
+  rotateServerLogs
   $server = Start-Process -FilePath $bun -ArgumentList $serverArgs -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput "build\masterServer.log" -RedirectStandardError "build\masterServerError.log"
   try {

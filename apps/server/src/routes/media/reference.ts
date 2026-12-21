@@ -2,6 +2,7 @@ import { Router } from "express";
 import { stat } from "@toonflow/file";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { maxReferenceSize, openReference } from "@/utils/media/referenceUrl";
+import { sendFile } from "@/utils/fileHttp";
 
 // 免登录、带时效签名的只读单文件路由：上游生成服务凭 URL 取参考素材，不走 multiTenantAccess 的会话鉴权。
 const route = Router();
@@ -19,7 +20,7 @@ route.get("/:token", async (req, res, next) => {
     "Content-Security-Policy": "sandbox",
     "Referrer-Policy": "no-referrer",
   });
-  res.sendFile(path, { dotfiles: "allow", cacheControl: false }, error => { if (error) next(error); });
+  await sendFile(res, path, { dotfiles: "allow", cacheControl: false }, error => { if (error) next(error); });
 });
 
 export default route;

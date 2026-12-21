@@ -68,7 +68,19 @@ const fileErrors: Record<string, [number, string]> = {
   EIO: [500, "读写磁盘时出错，请检查磁盘后重试。"],
   // 与存储路径上暂不支持的能力同一口径（501）；本机磁盘个别文件系统也会报这个码，所以不说成云端。
   ENOTSUP: [501, "当前的文件存储暂不支持这个操作。"],
+  // 客户端在传输途中断开（取消请求、关闭页面、拖动视频进度）：不是服务端故障，按请求被取消处理。
+  ECONNABORTED: [499, "客户端已取消这次请求。"],
+  ECONNRESET: [499, "客户端已取消这次请求。"],
+  EPIPE: [499, "客户端已取消这次请求。"],
 };
+
+const clientAbortCodes = new Set(["ECONNABORTED", "ECONNRESET", "EPIPE"]);
+
+// 客户端在传输途中断开连接，响应已经写不回去，不算服务端故障。
+export function isClientAbort(cause: unknown) {
+  const failure = cause as { code?: unknown } | null;
+  return typeof failure?.code === "string" && clientAbortCodes.has(failure.code);
+}
 
 // ACT: 兜底的原文可能带服务端路径（系统报错、第三方库）。按路径的样子粗略识别：盘符、UNC，以及前面不是网址的 / 开头的多级路径；
 // 正文里写了接口路径（如 “POST /v1/images”）的也会被当成路径。要更准时，改为只比对数据目录、安装目录和临时目录。
