@@ -2,6 +2,9 @@ import fg from "fast-glob";
 import path from "node:path";
 import { readFile, writeAtomic } from "@toonflow/file";
 
+// 这些路由不走 /api 前缀：上游生成服务下载参考素材时没有多租户会话，入口只保护 /api|mcp|a2a。
+const publicRoutes = new Set(["/media/reference"]);
+
 function fileNameToRoutePath(fileName: string): string {
   let routePath = fileName.replace(/\.(ts)$/, "");
   routePath = routePath.split(path.sep).join("/");
@@ -28,7 +31,7 @@ export default async function generateRouter(): Promise<void> {
     importLines.push(`import ${varName} from "${importPath}";`);
     const routeKey = path.relative("routes", entry).replace(/\\/g, "/");
     const routePath = fileNameToRoutePath(routeKey);
-    routeLines.push(`  app.use("/api${routePath}", ${varName});`);
+    routeLines.push(`  app.use("${publicRoutes.has(routePath) ? "" : "/api"}${routePath}", ${varName});`);
   });
 
   let content = `import type { Express } from "express";\n\n`;

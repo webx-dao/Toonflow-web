@@ -52,6 +52,7 @@ export async function createApp({
   let startup = mode === undefined && initialStartup ? initialStartup : await readStartup(directory, mode);
   process.env.TOONFLOW_MODE = startup.mode;
   const { default: conf } = await import("@/utils/conf");
+  const { rememberAppOrigin } = await import("@/utils/media/referenceUrl");
   const { prepareDeployment, deploymentInitialized } = await import("@/utils/multiTenant/deployment");
   for (let hop = 0; ; hop++) {
     await prepareDatabase(dirname(conf.path), startup);
@@ -154,6 +155,11 @@ export async function createApp({
   app.use(express.urlencoded({ extended: true, limit: "100mb" }));
   app.use("/api/desktop", desktopRequest);
   app.use(moduleHandler);
+  app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+    rememberAppOrigin(req);
+    res.set({ "CDN-Cache-Control": "no-store", "Surrogate-Control": "no-store" });
+    next();
+  });
 
   const router = await import("@/router");
   router.default(app);

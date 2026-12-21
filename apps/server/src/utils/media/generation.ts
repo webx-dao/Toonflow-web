@@ -11,6 +11,7 @@ import { lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/
 import { withWorkspaceWrite } from "@/utils/workspace/projects";
 import { beginGeneration, getProviderPrice } from "@/utils/media/billing";
 import { detectMimeType, readPriceReference } from "@/utils/media/priceReference";
+import { publicOrigin, readReferenceUrl } from "@/utils/media/referenceUrl";
 import { platformModels } from "@/utils/ai/platformModels";
 import type { EmptyModelReporter, MediaUpstream, PlatformTarget } from "@/utils/ai/platformModels";
 import { isEnabled } from "@/utils/multiTenant/mode";
@@ -364,7 +365,9 @@ async function executeMedia(
       invalid("模型暂时不可用，请联系管理员");
     }
     log?.enter("prepare");
-    const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, readReference, signal);
+    // 上游不接受 base64 内联素材：图片和视频的参考素材改成本服务的公网签名 URL；音频供应商尚未适配 URL 输入，保持原样。
+    const read = mediaType !== "audio" && publicOrigin() ? readReferenceUrl : readReference;
+    const { type, ...parameters } = await prepareRequest<MediaInput>(directory, mediaType, upstreamRequest, read, signal);
     signal?.throwIfAborted();
     requireGenerationMode(task);
     // 任务已登记为执行中（移入回收站前的检查从这时起能看到它），真正请求上游前再核对一次项目，补上“接口已核对项目、任务还没登记”那段空隙。
