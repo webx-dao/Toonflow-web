@@ -615,17 +615,12 @@ function getMediaProviderApiKey(id: string) {
   return typeof value === "string" ? value.trim().replace(/^Bearer(?:\s+|$)/i, "").trim() : "";
 }
 
-export async function refreshMediaProviderModels(fileName: string, revision: string) {
-  if (!mediaProviderFileSchema.safeParse(fileName).success) invalid("供应商文件名无效");
-  if (fileName.toLowerCase() === "toonflow.ts") invalid("Toonflow 供应商由账号与余额管理，请在账号页刷新");
-  const provider = await getMediaProvider(fileName.slice(0, -3));
-  if (revision !== provider.revision) invalid("供应商文件已被修改，请刷新页面后再获取", 409);
-  if (!provider.modelsUrl) invalid("供应商未配置 modelsUrl");
-  const apiKey = getMediaProviderApiKey(provider.id);
-  const modelsUrl = new URL(provider.modelsUrl);
-  const response = await fetch(modelsUrl, {
+async function fetchMediaModelList(modelsUrl: string, apiKey: string, previousModels: z.infer<typeof mediaModelsSchema>, signal?: AbortSignal) {
+  const url = new URL(modelsUrl);
+  const timeout = AbortSignal.timeout(30000);
+  const response = await fetch(url, {
     headers: { Accept: "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-    signal: AbortSignal.timeout(30000), redirect: "error",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout, redirect: "error",
   });
   if (!response.ok) throw new Error(t`获取媒体模型列表失败（HTTP ${response.status}）`);
   const result = z.object({ data: z.array(mediaModelsSchema.element.partial({ label: true, type: true }).extend({
@@ -642,10 +637,10 @@ export async function refreshMediaProviderModels(fileName: string, revision: str
     }).catchall(z.json()).optional(),
   })).max(2000) }).parse(await response.json());
   if (!result.data.length) throw new Error("未获取到媒体模型，保留原有列表");
-  const requestedType = z.enum(["text", "image", "video", "audio"]).safeParse(modelsUrl.searchParams.get("type"));
-  const models = result.data.map(({ modelInfo, ...model }) => {
+  const requestedType = z.enum(["text", "image", "video", "audio"]).safeParse(url.searchParams.get("type"));
+  return result.data.map(({ modelInfo, ...model }) => {
     const id = model.id.trim();
-    const previous = provider.models.find(item => item.id === id);
+    const previous = previousModels.find(item => item.id === id);
     const type = model.type ?? (requestedType.success ? requestedType.data : previous?.type);
     if (!type) invalid(t`模型 ${id} 缺少 type，请在返回数据或 modelsUrl 的 type 参数中指定`);
     if (requestedType.success && type !== requestedType.data) invalid(t`模型 ${id} 的 type 与请求类型不一致`);
@@ -655,6 +650,24 @@ export async function refreshMediaProviderModels(fileName: string, revision: str
     Reflect.deleteProperty(merged, "modelInfo");
     return merged;
   });
+}
+
+export async function fetchMediaProviderModels(source: string, config: Record<string, unknown>, signal?: AbortSignal) {
+  const provider = metadata(undefined, source, true);
+  if (!provider.modelsUrl) invalid("供应商未配置 modelsUrl");
+  const rawKey = config.apiKey;
+  const apiKey = typeof rawKey === "string" ? rawKey.trim().replace(/^Bearer(?:\s+|$)/i, "").trim() : "";
+  return fetchMediaModelList(provider.modelsUrl, apiKey, provider.models, signal);
+}
+
+export async function refreshMediaProviderModels(fileName: string, revision: string) {
+  if (!mediaProviderFileSchema.safeParse(fileName).success) invalid("供应商文件名无效");
+  if (fileName.toLowerCase() === "toonflow.ts") invalid("Toonflow 供应商由账号与余额管理，请在账号页刷新");
+  const provider = await getMediaProvider(fileName.slice(0, -3));
+  if (revision !== provider.revision) invalid("供应商文件已被修改，请刷新页面后再获取", 409);
+  if (!provider.modelsUrl) invalid("供应商未配置 modelsUrl");
+  const apiKey = getMediaProviderApiKey(provider.id);
+  const models = await fetchMediaModelList(provider.modelsUrl, apiKey, provider.models);
   const types = new Set(models.map(model => model.type));
   return saveMediaProvider(fileName, [...provider.models.filter(model => !types.has(model.type)), ...models], provider.revision, apiKey);
 }

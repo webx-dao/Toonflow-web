@@ -103,6 +103,6 @@ export default {
     // 平台模型目录：页面外壳启动要读，管理员与成员都能读。
     shared: ["GET /api/ai/models", "GET /api/ai/media/models"],
     // 成员的模型调用：文本生成、媒体报价与生成、本人任务的状态与取消。
-    user: ["generate", "media/price", "media/generate", "media/tasks/status", "media/tasks/cancel"].map(name => `POST /api/ai/${name}`),
+    user: ["generate", "media/price", "media/generate", "media/tasks/status", "media/tasks/cancel", "media/tasks/draftCandidates"].map(name => `POST /api/ai/${name}`),
   },
 } satisfies HostModule;

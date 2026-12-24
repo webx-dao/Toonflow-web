@@ -92,7 +92,7 @@
         <el-button type="primary" nativeType="submit" form="providerCloudForm" :loading="cloudSaving" :disabled="busy || !loginReady">{{ translate("登录并同步") }}</el-button>
       </template>
     </el-dialog>
-    <providerEditor v-model="editorVisible" :kind="editorKind" :initial="editingProvider" :saving="saving" :error="editorError" :inspect="inspectProvider" :listPresets="listPresets" :getPresetSource="getPresetSource" @save="saveProvider" />
+    <providerEditor v-model="editorVisible" :kind="editorKind" :initial="editingProvider" :saving="saving" :error="editorError" :inspect="inspectProvider" :listPresets="listPresets" :getPresetSource="getPresetSource" :fetchModels="fetchProviderModels" @save="saveProvider" />
   </article>
 </template>
 
@@ -103,7 +103,7 @@ import { IconPencil, IconPlus, IconRefresh, IconSearch, IconTrash } from "@table
 import toonflowLogo from "@toonflow/assets/logo.svg";
 import { ElAlert, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElSpace, ElTabPane, ElTabs, ElTag, ElText, vLoading } from "element-plus";
 import providerEditor from "./providerEditor.vue";
-import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderPreset } from "./providerTypes";
+import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderModelRequest, ProviderPreset } from "./providerTypes";
 import type { ManagedModelProvider, ModelRoutingSnapshot, ProviderConfigurationSnapshot } from "../config";
 import type { AdminRequest } from "@toonflow/multi-tenant-scaffold/admin/types";
 import routeLink from "@toonflow/multi-tenant-scaffold/admin/routeLink";
@@ -256,6 +256,12 @@ function openProvider(provider?: ManagedModelProvider) {
 async function inspectProvider(input: ProviderInspection, signal: AbortSignal) {
   try { return await props.request<ManagedModelProvider>({ method: "POST", url: "/api/multiTenant/models/providers/inspect", data: input, signal }); }
   catch (cause) { throw new Error(errorMessage(cause, translate("解析供应商失败")), { cause }); }
+}
+
+async function fetchProviderModels(input: ProviderModelRequest, signal: AbortSignal) {
+  try {
+    return await props.request<ManagedModelProvider["models"]>({ method: "POST", url: "/api/multiTenant/models/providers/models", data: input, signal, timeout: 45000 });
+  } catch (cause) { throw new Error(errorMessage(cause, translate("获取模型列表失败")), { cause }); }
 }
 
 async function listPresets(kind: ProviderKind, signal: AbortSignal) {

@@ -17,6 +17,8 @@ type LogFile = {
   state: string;
   message?: string;
   providerTaskId?: string;
+  /** 这个视频任务是否以样片模式（draft）提交；生成信息据此提供「用此样片生成 1080p」。 */
+  draft?: boolean;
   entries: Entry[];
 };
 
@@ -36,12 +38,14 @@ export function taskLogPath(outputDirectory: string, mediaType: string, taskId: 
 export async function openTaskLog(options: {
   ownerUserId?: string;
   cwd: string; outputDirectory: string; mediaType: string; taskId: string; providerId: string; modelId: string; startedAt: number; detailed: boolean;
+  draft?: boolean;
 }) {
   const { cwd, taskId, detailed } = options;
   const path = taskLogPath(options.outputDirectory, options.mediaType, taskId);
   const file: LogFile = {
     toonflowTaskLog: true, taskId, providerId: options.providerId, modelId: options.modelId,
     startedAt: options.startedAt, state: "running", entries: [],
+    ...(options.draft ? { draft: true } : {}),
   };
   try {
     const saved = JSON.parse((await readFile((await resolveWorkspacePath(cwd, path)).path)).toString("utf8")) as Partial<LogFile>;
@@ -109,7 +113,8 @@ export async function openTaskLog(options: {
     },
     /** 供应商保存了任务凭据，说明上游已经接单，之后到拿到结果都算生成。 */
     accepted(data: Record<string, unknown>) {
-      const id = detailed && !file.providerTaskId
+      // 多租户转发不记上游请求明细，但供应商任务编号仍要写入，界面才能看到「供应商任务」用于草稿模式等后续操作。
+      const id = !file.providerTaskId
         ? [data.taskId, data.task_id, data.id].find(value => (typeof value === "string" && value.trim()) || typeof value === "number") : undefined;
       if (id !== undefined) file.providerTaskId = String(id).slice(0, 256);
       if (!current || current === "prepare" || current === "submit") stage("generating");

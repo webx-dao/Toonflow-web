@@ -88,8 +88,12 @@
               </el-form-item>
               <div class="modelHeader">
                 <el-text tag="strong">{{ translate("模型列表") }} <el-text type="info">{{ models.length }}</el-text></el-text>
-                <el-button size="small" :icon="IconPlus" :disabled="busy || !presetReady" @click="editModel()">{{ translate("添加模型") }}</el-button>
+                <div class="modelActions">
+                  <el-button v-if="kind === 'text' || description?.modelsUrl" size="small" :icon="IconDownload" :loading="fetchingModels" :disabled="busy || !presetReady" @click="loadModels">{{ translate("获取模型列表") }}</el-button>
+                  <el-button size="small" :icon="IconPlus" :disabled="busy || !presetReady" @click="editModel()">{{ translate("添加模型") }}</el-button>
+                </div>
               </div>
+              <el-alert v-if="modelFetchError" class="modelFetchError" :title="modelFetchError" type="error" :closable="false" showIcon />
               <el-table v-if="models.length" class="modelList" :data="models" rowKey="id" :aria-label="translate('模型列表')">
                 <el-table-column prop="id" :label="translate('模型 ID')" minWidth="220" showOverflowTooltip />
                 <el-table-column prop="label" :label="translate('显示名称')" minWidth="180" showOverflowTooltip />
@@ -120,20 +124,35 @@
     </el-form>
     <template #footer><el-button @click="textEditorVisible = false">{{ translate("取消") }}</el-button><el-button type="primary" @click="saveTextModel">{{ translate("保存") }}</el-button></template>
   </el-dialog>
+  <el-dialog v-model="modelFetchVisible" :title="translate('选择要添加的模型')" width="min(680px, calc(100vw - 32px))" alignCenter appendToBody destroyOnClose :closeOnClickModal="false">
+    <el-input v-model="modelSearch" clearable :prefixIcon="IconSearch" :placeholder="translate('搜索模型 ID 或显示名称')" :aria-label="translate('搜索模型')" />
+    <el-table class="fetchedModelList" :data="filteredFetchedModels" rowKey="id" maxHeight="360" :aria-label="translate('可添加的模型')" @selection-change="onModelSelectionChange">
+      <el-table-column type="selection" width="44" :selectable="isModelSelectable" />
+      <el-table-column prop="id" :label="translate('模型 ID')" minWidth="200" showOverflowTooltip />
+      <el-table-column prop="label" :label="translate('显示名称')" minWidth="160" showOverflowTooltip />
+      <el-table-column v-if="kind === 'media'" :label="translate('类型')" width="80"><template #default="{ row }">{{ modelTypeLabel(row.type) }}</template></el-table-column>
+      <el-table-column :label="translate('状态')" width="90"><template #default="{ row }"><el-tag v-if="addedModelIds.has(row.id)" size="small" type="info">{{ translate("已添加") }}</el-tag></template></el-table-column>
+    </el-table>
+    <el-text type="info" size="small">{{ t`共 ${filteredFetchedModels.length} 个模型，已勾选 ${selectedModels.length} 个` }}</el-text>
+    <template #footer>
+      <el-button @click="modelFetchVisible = false">{{ translate("取消") }}</el-button>
+      <el-button type="primary" :disabled="!selectedModels.length" @click="addFetchedModels">{{ t`添加勾选的模型（${selectedModels.length}）` }}</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { translate } from "@toonflow/i18n/vue";
+import { translate, t } from "@toonflow/i18n/vue";
 import { modelIcon } from "@toonflow/model-icons";
-import { IconFolderOpen, IconPlus, IconTrash } from "@tabler/icons-vue";
+import { IconDownload, IconFolderOpen, IconPlus, IconSearch, IconTrash } from "@tabler/icons-vue";
 import { ElAlert, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElScrollbar, ElSegmented, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElText } from "element-plus";
 import formCreate, { readValidatedForm, type Api, type Options } from "@toonflow/forms";
 import { copyProviderRules } from "@toonflow/provider-web/providerRules";
 import modelEditor from "@toonflow/provider-web/modelEditor";
 import type { MediaProviderModel } from "@toonflow/provider-web/types";
 import { readmeRendererKey } from "@toonflow/multi-tenant-scaffold/admin/types";
-import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderPreset } from "./providerTypes";
+import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderModelRequest, ProviderPreset } from "./providerTypes";
 import "element-plus/es/components/alert/style/css";
 import "element-plus/es/components/button/style/css";
 import "element-plus/es/components/dialog/style/css";
@@ -155,6 +174,7 @@ const props = defineProps<{
   inspect: (input: ProviderInspection, signal: AbortSignal) => Promise<ProviderDescription>;
   listPresets: (kind: ProviderKind, signal: AbortSignal) => Promise<ProviderPreset[]>;
   getPresetSource: (kind: ProviderKind, id: string, signal: AbortSignal) => Promise<string>;
+  fetchModels: (input: ProviderModelRequest, signal: AbortSignal) => Promise<MediaProviderModel[]>;
 }>();
 const visible = defineModel<boolean>({ default: false });
 const emit = defineEmits<{ save: [provider: ProviderConfiguration] }>();
@@ -192,10 +212,16 @@ const formValues = ref<Record<string, unknown>>({});
 const formApi = shallowRef<Api>();
 const headerRows = ref<{ key: number; name: string; value: string }[]>([]);
 const textConnection = ref({ apiUrl: "", apiKey: "", protocol: "openai-completions" });
+const fetchingModels = ref(false);
+const modelFetchError = ref("");
+const modelFetchVisible = ref(false);
+const fetchedModels = ref<MediaProviderModel[]>([]);
+const modelSearch = ref("");
+const selectedModels = ref<MediaProviderModel[]>([]);
 const inspecting = ref(false);
 const localError = ref("");
 const validating = ref(false);
-const busy = computed(() => props.saving || inspecting.value || validating.value);
+const busy = computed(() => props.saving || inspecting.value || validating.value || fetchingModels.value);
 const loadingPreset = computed(() => presetsLoading.value || presetSourceLoading.value || inspecting.value);
 const presetReady = computed(() => method.value !== "preset" || !presetsLoading.value && !presetSourceLoading.value && !!presetId.value && sourcePresetId.value === presetId.value);
 const inspected = computed(() => !!description.value && source.value.trim() === inspectedSource.value.trim());
@@ -204,9 +230,16 @@ const editingIndex = ref<number>();
 const editingModel = computed(() => editingIndex.value === undefined ? undefined : models.value[editingIndex.value]);
 const mediaEditorVisible = ref(false);
 const textEditorVisible = ref(false);
+const addedModelIds = computed(() => new Set(models.value.map(model => model.id)));
+const filteredFetchedModels = computed(() => {
+  const keyword = modelSearch.value.trim().toLocaleLowerCase();
+  return fetchedModels.value.filter(model => !keyword
+    || model.id.toLocaleLowerCase().includes(keyword) || model.label.toLocaleLowerCase().includes(keyword));
+});
 const textModel = ref<{ id: string; label: string; contextWindow?: number; maxOutputTokens?: number }>({ id: "", label: "" });
 const modelError = ref("");
 let inspectionRequest: AbortController | undefined;
+let modelFetchRequest: AbortController | undefined;
 let presetsRequest: AbortController | undefined;
 let presetSourceRequest: AbortController | undefined;
 let textModelExtra: Record<string, unknown> = {};
@@ -232,9 +265,15 @@ function applyDescription(value: ProviderDescription) {
 
 function resetDraft() {
   stopInspection();
+  stopModelFetch();
   stopPresetRequests();
   sourceRead++;
   localError.value = "";
+  modelFetchError.value = "";
+  modelFetchVisible.value = false;
+  fetchedModels.value = [];
+  modelSearch.value = "";
+  selectedModels.value = [];
   fileName.value = "";
   description.value = undefined;
   draft.value = { kind: props.kind, id: "", label: "", config: {} };
@@ -259,6 +298,9 @@ watch([visible, () => props.kind], ([value]) => {
 watch([visible, method, () => props.kind], ([isVisible, value]) => {
   if (isVisible && value === "preset") void loadPresets();
 }, { immediate: true });
+watch([() => textConnection.value.apiUrl, () => textConnection.value.apiKey, () => textConnection.value.protocol, headerRows, source], () => {
+  modelFetchError.value = "";
+}, { deep: true });
 
 async function loadPresets() {
   if (!visible.value || method.value !== "preset") return;
@@ -413,6 +455,60 @@ async function saveMediaModel(model: MediaProviderModel) {
   await inspectSource(next);
 }
 
+async function loadModels() {
+  if (busy.value || !presetReady.value) return;
+  stopModelFetch();
+  modelFetchError.value = "";
+  const request = new AbortController();
+  modelFetchRequest = request;
+  fetchingModels.value = true;
+  try {
+    const config = currentConfig();
+    const input: ProviderModelRequest = props.kind === "text"
+      ? {
+          kind: "text",
+          apiUrl: String(config.apiUrl ?? "").trim(),
+          protocol: String(config.protocol ?? "openai-completions"),
+          apiKey: String(config.apiKey ?? "").trim(),
+          headers: config.headers as Record<string, string> | undefined,
+        }
+      : { kind: "media", source: source.value, config };
+    if (input.kind === "text" && !input.apiUrl) throw new Error(translate("请填写接口地址"));
+    const list = await props.fetchModels(input, request.signal);
+    if (request.signal.aborted || !visible.value) return;
+    if (!list.length) throw new Error(translate("未获取到模型"));
+    fetchedModels.value = clone(list);
+    modelSearch.value = "";
+    selectedModels.value = [];
+    modelFetchVisible.value = true;
+  } catch (cause) {
+    if (!request.signal.aborted) modelFetchError.value = cause instanceof Error ? cause.message : translate("获取模型列表失败");
+  } finally {
+    if (modelFetchRequest === request) { modelFetchRequest = undefined; fetchingModels.value = false; }
+  }
+}
+
+function isModelSelectable(model: MediaProviderModel) {
+  return !addedModelIds.value.has(model.id);
+}
+
+function onModelSelectionChange(rows: MediaProviderModel[]) {
+  selectedModels.value = rows;
+}
+
+async function addFetchedModels() {
+  if (busy.value || !presetReady.value) return;
+  const picked = clone(selectedModels.value).filter(model => !addedModelIds.value.has(model.id));
+  modelFetchVisible.value = false;
+  if (!picked.length) return;
+  if (props.kind === "media") {
+    await inspectSource([...clone(models.value), ...picked]);
+    return;
+  }
+  models.value.push(...picked.map(model => ({ ...model, type: "text" as const })));
+  modelFetchError.value = "";
+}
+
 async function saveProvider() {
   if (busy.value || !presetReady.value) return;
   validating.value = true;
@@ -434,7 +530,8 @@ async function saveProvider() {
 }
 
 function stopInspection() { const pending = inspectionRequest; inspectionRequest = undefined; inspecting.value = false; pending?.abort(); }
-function closeEditor() { stopInspection(); stopPresetRequests(); sourceRead++; formApi.value = undefined; mediaEditorVisible.value = textEditorVisible.value = false; draft.value.config = {}; formValues.value = {}; textConnection.value.apiKey = ""; headerRows.value = []; }
+function stopModelFetch() { const pending = modelFetchRequest; modelFetchRequest = undefined; fetchingModels.value = false; pending?.abort(); }
+function closeEditor() { stopInspection(); stopModelFetch(); stopPresetRequests(); sourceRead++; formApi.value = undefined; mediaEditorVisible.value = textEditorVisible.value = modelFetchVisible.value = false; draft.value.config = {}; formValues.value = {}; textConnection.value.apiKey = ""; headerRows.value = []; }
 onBeforeUnmount(closeEditor);
 </script>
 
@@ -457,6 +554,8 @@ onBeforeUnmount(closeEditor);
       :deep(textarea) { font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.6; }
     }
     .formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+    .modelHeader .modelActions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .modelFetchError { margin-bottom: 12px; }
     .el-select { width: 100%; }
     .requestHeaders .headersEditor {
       width: 100%;
@@ -466,6 +565,7 @@ onBeforeUnmount(closeEditor);
   }
   .formError { margin-top: 16px; }
 }
+.fetchedModelList { margin: 12px 0 8px; }
 .textModelForm { .modelLimits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; .el-input-number { width: 100%; } } }
 @media (max-width: 560px) {
   .providerContent .providerForm { .formGrid, .requestHeaders .headersEditor .headerRow { grid-template-columns: minmax(0, 1fr); } }

@@ -148,16 +148,20 @@ function publicRules(value: unknown, secrets: string[]) {
   // ACT: 供应商脚本格式由宿主适配；目录只发布简单参数，排除任意事件、HTML、请求及嵌套规则。
   const scalar = z.union([z.string().max(512), z.number().finite(), z.boolean(), z.null()]);
   const schema = z.object({
-    type: z.enum(["select", "radio", "checkbox", "switch", "inputNumber", "slider"]),
+    type: z.enum(["select", "radio", "checkbox", "switch", "inputNumber", "slider", "input"]),
     field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/), title: z.string().max(200).optional(),
     value: z.union([scalar, z.array(scalar).max(100)]).optional(),
     options: z.array(z.object({ label: z.string().max(200), value: scalar })).max(200).optional(),
     props: z.object({ min: z.number().finite().optional(), max: z.number().finite().optional(), step: z.number().finite().positive().optional(),
-      precision: z.number().int().min(0).max(10).optional(), multiple: z.boolean().optional(), clearable: z.boolean().optional() }).optional(),
+      precision: z.number().int().min(0).max(10).optional(), multiple: z.boolean().optional(), clearable: z.boolean().optional(),
+      placeholder: z.string().max(200).optional() }).optional(),
   });
   return value.flatMap(item => {
     const parsed = schema.safeParse(item);
     if (!parsed.success || secretField.test(parsed.data.field) || ["constructor", "prototype", "__proto__"].includes(parsed.data.field)) return [];
+    // ACT: 仅放行受控的样片任务 ID 输入框，其余文本字段（含凭据、租户与内部选项）继续过滤。
+    if (parsed.data.type === "input" && (parsed.data.field !== "draftTaskId"
+      || (parsed.data.value !== undefined && typeof parsed.data.value !== "string"))) return [];
     const text = JSON.stringify(parsed.data);
     if (containsSecret(parsed.data, secrets) || /https?:\/\/|Bearer\s|\bsk-[a-zA-Z0-9_-]{8}/i.test(text)) return [];
     return [parsed.data];
@@ -180,6 +184,8 @@ function restoreMedia(value: unknown, type: ModelType, target: ModelRouteTarget)
 
 // 请求的值在模型声明的可选项里；模型没声明可选项、或请求没带这个参数时不限制。
 const declared = <T>(options: T[] | undefined, value: T | undefined) => value === undefined || !options?.length || options.includes(value);
+// 样片任务 ID 有固定前缀与长度上限，只允许这个形态进入受控上游请求。
+const draftTaskIdPattern = /^cgt-[A-Za-z0-9._:-]{3,124}$/;
 
 function validateMedia({ upstream }: ModelAttempt<MediaUpstream>, request: unknown) {
   const parsed = requestSchema.safeParse(request);
@@ -210,6 +216,12 @@ function validateMedia({ upstream }: ModelAttempt<MediaUpstream>, request: unkno
   for (const [field, value] of values) {
     const rule = rules.get(field);
     if (!rule || secretField.test(field) || containsSecret(value, upstream.secretValues)) invalid();
+    if (rule.type === "input") {
+      if (field !== "draftTaskId") invalid();
+      if (value === null || value === "") continue;
+      if (typeof value !== "string" || !draftTaskIdPattern.test(value)) fail("样片任务 ID 格式无效，应形如 cgt-20261224135348-wejnm");
+      continue;
+    }
     if (rule.type === "switch" || rule.type === "checkbox" && !rule.options?.length) {
       if (typeof value !== "boolean") invalid();
     } else if (rule.type === "inputNumber" || rule.type === "slider") {
@@ -232,6 +244,10 @@ function validateMedia({ upstream }: ModelAttempt<MediaUpstream>, request: unkno
       if (!Array.isArray(selected) || selected.length > 200
         || selected.some(item => !options.some(option => option.value === item))) invalid();
     }
+  }
+  if ((other as Record<string, unknown>).draft === true && typeof (other as Record<string, unknown>).draftTaskId === "string"
+    && String((other as Record<string, unknown>).draftTaskId).trim()) {
+    fail("样片模式和样片任务 ID 不能同时使用：生成样片请关闭样片任务 ID，基于样片生成成片请关闭样片模式");
   }
 }
 

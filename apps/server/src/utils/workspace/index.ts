@@ -67,7 +67,7 @@ function isLocalPageRead(req: Request) {
 // 避免把文件写到这台主机的本地磁盘。
 const cloudReadyRoutes = new Set([...["check", "clone", "processvideo", "processmedia", "files/list", "files/read", "files/write", "files/mkdir", "files/rename", "files/remove", "files/copy",
   "files/export", "files/importimage"].map(name => `/api/workspaces/${name}`),
-  ...["generate", "media/generate", "media/price", "media/tasks/status", "media/tasks/cancel"].map(name => `/api/ai/${name}`),
+  ...["generate", "media/generate", "media/price", "media/tasks/status", "media/tasks/cancel", "media/tasks/draftCandidates"].map(name => `/api/ai/${name}`),
   // 对话：会话记录经 agent/runtime/sessionStore.ts 写进存储；定时任务不在此列。
   // ffmpeg：@toonflow/ffmpeg 经本机临时目录执行再写回存储。
   "/api/ffmpeg/execute",

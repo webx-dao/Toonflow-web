@@ -58,8 +58,8 @@ function assertFieldValue(field: string, rule: Rule, value: unknown) {
   if (expected && value !== null && valueKind(value) !== expected) throw new Error(`自定义配置 ${field} 须为 ${expected} 类型，收到 ${JSON.stringify(value)}`);
 }
 
-/** 新建节点沿用上次手动选择的模型和参数；fields 为要记住的参数，模型表单 other 一并记住。 */
-export function useModelMemory<T extends { model: string; other: Record<string, unknown> }>(type: string, data: Ref<T>, fields: (keyof T & string)[]) {
+/** 新建节点沿用上次手动选择的模型和参数；fields 为要记住的参数，模型表单 other 一并记住，omitOtherFields 中的任务级字段不记住。 */
+export function useModelMemory<T extends { model: string; other: Record<string, unknown> }>(type: string, data: Ref<T>, fields: (keyof T & string)[], omitOtherFields: readonly string[] = []) {
   const memory = useNodeModelMemory(type);
   const values = data as unknown as Ref<Record<string, unknown>>;
   return {
@@ -75,10 +75,19 @@ export function useModelMemory<T extends { model: string; other: Record<string, 
       for (const field of fields) if (Object.hasOwn(saved, field)) values.value[field] = saved[field];
       data.value.model = getNodeModelKey(choice);
       const other = saved.other;
-      if (other && typeof other === "object" && !Array.isArray(other)) data.value.other = getModelFormValues(choice, other as Record<string, unknown>);
+      if (other && typeof other === "object" && !Array.isArray(other)) {
+        data.value.other = getModelFormValues(choice, omitOtherFields.length
+          ? Object.fromEntries(Object.entries(other).filter(([key]) => !omitOtherFields.includes(key))) : other as Record<string, unknown>);
+      }
     },
     remember() {
-      if (data.value.model) memory.set(Object.fromEntries(["model", "other", ...fields].map(field => [field, values.value[field]])));
+      if (!data.value.model) return;
+      const saved = Object.fromEntries(["model", "other", ...fields].map(field => [field, values.value[field]]));
+      const other = values.value.other;
+      if (omitOtherFields.length && other && typeof other === "object") {
+        saved.other = Object.fromEntries(Object.entries(other).filter(([key]) => !omitOtherFields.includes(key)));
+      }
+      memory.set(saved);
     },
   };
 }

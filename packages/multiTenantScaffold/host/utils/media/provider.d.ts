@@ -11,7 +11,7 @@ export type MediaModel = ProviderModelFields & Record<string, z.core.util.JSONTy
   tags?: { text: string; style: string }[]; index?: number; icon?: string;
 };
 type ProviderMetadata = {
-  id: string; label: string; version?: string; icon?: string; readme?: string; rules: Rule[]; models: MediaModel[];
+  id: string; label: string; version?: string; icon?: string; readme?: string; modelsUrl?: string; rules: Rule[]; models: MediaModel[];
 };
 export const mediaModelsSchema: z.ZodType<MediaModel[]>;
 export function parseAccountProviderSources(sources: ProviderSources): {
@@ -22,3 +22,4 @@ export function validateTextProviderSource(source: string): ProviderMetadata & {
 export function replaceMediaProviderModels(source: string, models: MediaModel[]): string;
 export function getMediaProvider(id: string): Promise<{ id: string; label: string; source: string }>;
 export function listMediaProviders(): Promise<{ id: string; loadError?: string }[]>;
+export function fetchMediaProviderModels(source: string, config: Record<string, unknown>, signal?: AbortSignal): Promise<MediaModel[]>;

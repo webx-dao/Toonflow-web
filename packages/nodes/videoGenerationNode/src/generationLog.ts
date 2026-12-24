@@ -13,6 +13,8 @@ export type GenerationLog = {
   state: string;
   message?: string;
   providerTaskId?: string;
+  /** 以样片模式（480p）提交的任务，其供应商任务 ID 可用于生成 1080p 成片。 */
+  draft?: boolean;
   entries: GenerationLogEntry[];
 };
 

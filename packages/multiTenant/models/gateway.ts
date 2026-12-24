@@ -11,7 +11,7 @@ type ModelRouting = ReturnType<typeof createModelRouting>;
 
 // 本模块接口的访问规则（路径相对于模块的接口前缀）：全部只有管理员能调用；解析供应商代码只做检查、不改数据，不记操作日志。
 // 成员用到的模型目录、报价与生成走宿主的创作接口，由宿主的规则放行。
-const accessRules = { public: [], shared: [], user: [], unaudited: ["/providers/inspect"] };
+const accessRules = { public: [], shared: [], user: [], unaudited: ["/providers/inspect", "/providers/models"] };
 
 const modelTypes = ["text", "image", "video", "audio"] as const;
 const modelTargets = ["backend", "toonflowCloud"] as const;
@@ -20,7 +20,7 @@ const providerConfigurationSchema = z.strictObject({ providers: modelProvidersSc
 const managedProviderSchema = modelProviderSchema.extend({
   models: z.array(z.looseObject({ id: z.string().min(1), label: z.string().min(1), type: z.enum(modelTypes) })),
   rules: z.array(z.record(z.string(), z.unknown())).optional(),
-  version: z.string().optional(), icon: z.string().optional(), readme: z.string().optional(),
+  version: z.string().optional(), icon: z.string().optional(), readme: z.string().optional(), modelsUrl: z.string().optional(),
 });
 const executionSchema = z.strictObject({
   kind: z.literal("multiTenantModelExecution"), route: modelRouteSchema.extend({ salePrice: z.unknown().optional() }), revision: revisionSchema, terms: z.unknown().optional(),

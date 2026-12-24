@@ -130,6 +130,50 @@ function taskPath(cwd: string, taskId: string) {
   const folder = join(tasksRoot(!!project), project ?? `workspace${createHash("sha256").update(identity(cwd)).digest("hex")}`);
   return join(folder, `task${taskId.replaceAll("-", "").toLowerCase()}.json`);
 }
+const draftTaskIdPattern = /^cgt-[A-Za-z0-9._:-]{3,124}$/;
+export type DraftTaskCandidate = {
+  providerTaskId: string; createdAt: number; modelId: string;
+  duration?: number; ratio?: string;
+};
+
+/** 当前项目近 7 天已完成的样片任务，供节点的「样片任务 ID」下拉选择；只返回任务 ID 与展示所需的基本信息。 */
+export async function listDraftTasks(cwd: string, owner?: Identity | null, options: { now?: number; limit?: number } = {}): Promise<DraftTaskCandidate[]> {
+  const project = projectScope(cwd);
+  const folder = join(tasksRoot(!!project), project ?? `workspace${createHash("sha256").update(identity(cwd)).digest("hex")}`);
+  const names = await readdir(folder).catch((cause: NodeJS.ErrnoException) => cause.code === "ENOENT" ? [] : Promise.reject(cause));
+  const cutoff = (options.now ?? Date.now()) - 7 * 24 * 60 * 60 * 1000;
+  const found: DraftTaskCandidate[] = [];
+  for (const name of names.filter(item => /^task[0-9a-f]{32}\.json$/.test(item))) {
+    let value: unknown;
+    try { value = JSON.parse((await readFile(join(folder, name))).toString("utf8")); }
+    catch { continue; }
+    if (!value || typeof value !== "object") continue;
+    const record = value as {
+      mediaType?: unknown; state?: unknown; createdAt?: unknown; ownerUserId?: unknown;
+      request?: { modelId?: unknown; duration?: unknown; ratio?: unknown; other?: { draft?: unknown } } | null;
+      checkpoint?: { providerData?: Record<string, unknown> } | null;
+    };
+    if (record.mediaType !== "video" || record.state !== "succeeded" || typeof record.createdAt !== "number" || record.createdAt < cutoff) continue;
+    // 与 assertOwner 一致：成员只能读取本人任务，别的账号或无归属的记录不能看到。
+    if (record.ownerUserId ? owner?.role !== "user" || record.ownerUserId !== owner.id : owner?.role === "user") continue;
+    const request = record.request;
+    if (!request || request.other?.draft !== true || typeof request.modelId !== "string") continue;
+    const modelKey = request.modelId.toLowerCase().replace(/[._\s]/g, "-");
+    if (!modelKey.includes("seedance-2-5") || modelKey.includes("flash")) continue;
+    const data = record.checkpoint?.providerData;
+    if (!data) continue;
+    const raw = [data.taskId, data.task_id, data.id].find(item => (typeof item === "string" && item.trim()) || typeof item === "number");
+    if (raw === undefined) continue;
+    const providerTaskId = String(raw).trim();
+    if (!draftTaskIdPattern.test(providerTaskId)) continue;
+    found.push({ providerTaskId, createdAt: record.createdAt, modelId: request.modelId,
+      ...(typeof request.duration === "number" ? { duration: request.duration } : {}),
+      ...(typeof request.ratio === "string" ? { ratio: request.ratio } : {}) });
+  }
+  const seen = new Set<string>();
+  return found.sort((left, right) => right.createdAt - left.createdAt)
+    .filter(item => !seen.has(item.providerTaskId) && !!seen.add(item.providerTaskId)).slice(0, options.limit ?? 20);
+}
 /** 本进程里有没有正在执行的生成任务：切换数据库前用来确认复制期间没有任务在写库（结算、释放扣费）。 */
 export function hasActiveTasks() {
   return [...tasks.values()].some(task => task.active);
@@ -326,10 +370,18 @@ function publicData(task: MediaTask) {
   return data;
 }
 
+function providerTaskId(task: MediaTask) {
+  const data = task.record.checkpoint.providerData;
+  if (!data) return undefined;
+  const value = [data.taskId, data.task_id, data.id].find(item => (typeof item === "string" && item.trim()) || typeof item === "number");
+  return value === undefined ? undefined : String(value).slice(0, 256);
+}
+
 async function snapshot(task: MediaTask, owner?: Identity | null) {
   const { taskId, state, nodeId, canvasPath, result, createdAt } = task.record;
+  const upstreamTaskId = providerTaskId(task);
   // 进行中的任务带上已用时长，按服务端时钟算好，不受浏览器时钟影响；节点据此显示“生成中(14s)”。
-  return { taskId, state, resumable: await resumable(task), nodeId, canvasPath, ...(state === "running" ? { elapsed: Math.max(0, Date.now() - createdAt) } : {}),
+  return { taskId, state, resumable: await resumable(task), nodeId, canvasPath, ...(upstreamTaskId ? { providerTaskId: upstreamTaskId } : {}), ...(state === "running" ? { elapsed: Math.max(0, Date.now() - createdAt) } : {}),
     ...(owner?.role === "user" ? {} : { providerData: publicData(task) }), ...(result ? { result } : {}) };
 }
 
@@ -475,6 +527,7 @@ async function execute(task: MediaTask, resume: boolean, assertProject?: Project
       ownerUserId: record.ownerUserId,
       cwd: record.cwd, outputDirectory, mediaType: record.mediaType, taskId: record.taskId,
       providerId: record.request!.providerId, modelId: record.request!.modelId, startedAt: record.createdAt, detailed: !record.modelRouteCipher,
+      draft: (record.request as { other?: Record<string, unknown> }).other?.draft === true,
     });
   }
   try {

@@ -41,8 +41,28 @@
             <div><dt>开始</dt><dd>{{ formatDate(log.startedAt) }}</dd></div>
             <div><dt>结束</dt><dd>{{ log.endedAt ? formatDate(log.endedAt) : "进行中" }}</dd></div>
             <div class="wide"><dt>元镜视界 任务</dt><dd class="code">{{ log.taskId }}</dd></div>
-            <div v-if="log.providerTaskId" class="wide"><dt>供应商任务</dt><dd class="code">{{ log.providerTaskId }}</dd></div>
+            <div v-if="log.providerTaskId" class="wide">
+              <dt>供应商任务</dt>
+              <dd class="code providerTask">
+                <span>{{ log.providerTaskId }}</span>
+                <el-button
+                  class="copyButton"
+                  text
+                  size="small"
+                  :icon="copied === 'providerTaskId' ? IconCheck : IconCopy"
+                  :title="copied === 'providerTaskId' ? '已复制' : '复制供应商任务 ID'"
+                  :aria-label="copied === 'providerTaskId' ? '已复制供应商任务 ID' : '复制供应商任务 ID'"
+                  @click="copyValue('providerTaskId', log.providerTaskId)" />
+              </dd>
+            </div>
           </dl>
+          <div v-if="canUseDraft" class="draftAction">
+            <div class="draftActionText">
+              <strong>这是 480p 样片任务</strong>
+              <span>关闭样片模式并填入该任务 ID，即可基于样片在本节点生成 1080p 成片。</span>
+            </div>
+            <el-button type="primary" size="small" :icon="IconSparkles" @click="useDraft">用此样片生成 1080p</el-button>
+          </div>
         </section>
         <section v-if="requests.length" class="infoSection">
           <button type="button" class="sectionToggle" :aria-expanded="requestsOpen" @click="requestsOpen = !requestsOpen">
@@ -71,14 +91,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue";
-import { ElAlert, ElDialog, ElTag } from "element-plus";
-import { IconChevronRight } from "@tabler/icons-vue";
+import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { ElAlert, ElButton, ElDialog, ElMessage, ElTag } from "element-plus";
+import { IconCheck, IconChevronRight, IconCopy, IconSparkles } from "@tabler/icons-vue";
 import { useNodeFiles } from "@toonflow/nodes-scaffold/runtime";
 import { formatDuration, type GenerationLog, type GenerationLogEntry } from "../generationLog";
 
 const props = defineProps<{ path: string }>();
 const visible = defineModel<boolean>({ required: true });
+const emit = defineEmits<{ useDraft: [providerTaskId: string] }>();
+const draftTaskIdPattern = /^cgt-[A-Za-z0-9._:-]{3,124}$/;
 const files = useNodeFiles();
 const log = shallowRef<GenerationLog>();
 const loadError = ref("");
@@ -131,6 +153,51 @@ const ticks = computed(() => {
   }));
 });
 const requests = computed(() => log.value?.entries.filter((entry): entry is Extract<GenerationLogEntry, { type: "request" }> => entry.type === "request") ?? []);
+const canUseDraft = computed(() => {
+  const value = log.value;
+  if (!value?.providerTaskId || !draftTaskIdPattern.test(value.providerTaskId) || value.state !== "succeeded") return false;
+  if (value.draft !== undefined) return value.draft === true;
+  // 旧日志没有样片标记，按 Seedance 2.5（非 Flash）推断任务可能是样片。
+  const modelKey = value.modelId.toLowerCase().replace(/[._\s]/g, "-");
+  return modelKey.includes("seedance-2-5") && !modelKey.includes("flash");
+});
+const copied = ref<"providerTaskId" | "">("");
+let copiedTimer: number | undefined;
+
+async function writeClipboard(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* 非安全上下文或被拒绝时回退到选区复制 */ }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.readOnly = true;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  area.remove();
+  return ok;
+}
+
+async function copyValue(field: "providerTaskId", text: string) {
+  if (!await writeClipboard(text)) return void ElMessage.warning("复制失败，请手动选择文本复制");
+  copied.value = field;
+  window.clearTimeout(copiedTimer);
+  copiedTimer = window.setTimeout(() => { if (copied.value === field) copied.value = ""; }, 1600);
+}
+
+function useDraft() {
+  const id = log.value?.providerTaskId;
+  if (id && canUseDraft.value) emit("useDraft", id);
+}
+
+watch(visible, (open) => { if (!open) copied.value = ""; });
+onScopeDispose(() => window.clearTimeout(copiedTimer));
 
 watch(() => visible.value && props.path, async (path, _previous, onCleanup) => {
   let cancelled = false;
@@ -379,6 +446,56 @@ function getPath(url: string) {
       margin: 0;
       color: var(--el-text-color-primary);
       overflow-wrap: anywhere;
+    }
+
+    .providerTask {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+
+      > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .copyButton {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin-top: -1px;
+        padding: 0;
+        color: var(--el-text-color-secondary);
+
+        &:hover { color: var(--el-color-primary); }
+      }
+    }
+  }
+
+  .draftAction {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--el-color-primary-light-7);
+    border-radius: 8px;
+    background: var(--el-color-primary-light-9);
+
+    .draftActionText {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      font-size: 12px;
+
+      strong {
+        color: var(--el-text-color-primary);
+        font-weight: 600;
+      }
+
+      span { color: var(--el-text-color-secondary); }
     }
   }
 

@@ -86,5 +86,6 @@ export type ManagedModelProvider = ModelProvider & {
   version?: string;
   icon?: string;
   readme?: string;
+  modelsUrl?: string;
 };
 export type ProviderConfigurationSnapshot = { providers: ManagedModelProvider[]; revision: number; cloudConfigured: boolean };

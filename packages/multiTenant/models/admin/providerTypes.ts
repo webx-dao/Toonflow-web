@@ -21,7 +21,11 @@ export type ProviderDescription = ProviderConfiguration & {
   version?: string;
   icon?: string;
   readme?: string;
+  modelsUrl?: string;
 };
+export type ProviderModelRequest =
+  | { kind: "text"; apiUrl: string; protocol: string; apiKey: string; headers?: Record<string, string> }
+  | { kind: "media"; source: string; config: Record<string, unknown> };
 export type ProviderInspection = {
   kind: ProviderKind;
   source: string;

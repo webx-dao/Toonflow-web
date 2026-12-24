@@ -122,6 +122,7 @@
               </el-option-group>
             </modelSelect>
             <generationSettings
+              ref="settingsPanel"
               v-model:duration="data.duration"
               v-model:resolution="data.resolution"
               v-model:ratio="data.ratio"
@@ -160,7 +161,7 @@
   </nodeSkeleton>
   <video v-if="trackUrl" :key="trackUrl" hidden preload="metadata" :src="trackUrl" @loadedmetadata="readSourceDuration" @error="trackPreview.handleError" />
   <videoActions v-if="toolsMounted" ref="actions" :file="outputFile" :src="previewUrl" :disabled="generating || deleting || uploading" />
-  <generationInfo v-if="infoPath" v-model="infoVisible" :path="infoPath" />
+  <generationInfo v-if="infoPath" v-model="infoVisible" :path="infoPath" @useDraft="applyDraftTask" />
 </template>
 
 <script setup lang="ts">
@@ -525,7 +526,8 @@ let modelsRefreshPending = false;
 const selectedModel = useNodeModelSelection(models, computed({ get: () => data.value.model, set: value => { data.value.model = value; } }));
 const ratioOptions = computed(() => getVideoRatios(selectedModel.value?.durationResolutionMap, data.value.duration, data.value.resolution));
 useModelForm(data, selectedModel);
-const modelMemory = useModelMemory("video", data, ["duration", "resolution", "ratio", "generateAudio"]);
+// 样片任务 ID 只对当前成片有效，不随“上次参数”带到新建的节点。
+const modelMemory = useModelMemory("video", data, ["duration", "resolution", "ratio", "generateAudio"], ["draftTaskId"]);
 const selectedMode = computed(() => selectedModel.value?.mode?.find((item) => JSON.stringify(item) === data.value.mode) as NodeVideoRequest["mode"]);
 const frameMode = computed(() => ["startEndRequired", "endFrameOptional", "startFrameOptional"].includes(String(selectedMode.value)));
 const mediaCounts = computed(() => ({
@@ -733,10 +735,23 @@ const outputFile = computed(() => outputs.value.video?.dataType === "VIDEO" ? ou
 const logPath = computed(() => outputFile.value && getGenerationLogPath(outputFile.value.url));
 const infoPath = ref("");
 const infoVisible = ref(false);
+const settingsPanel = ref<InstanceType<typeof generationSettings>>();
+const draftTaskIdPattern = /^cgt-[A-Za-z0-9._:-]{3,124}$/;
 
 function openGenerationInfo() {
   infoPath.value = logPath.value ?? "";
   infoVisible.value = true;
+}
+
+/** 生成信息里的「用此样片生成 1080p」：写入本次样片的供应商任务 ID、关闭样片模式并打开设置面板确认发起。 */
+function applyDraftTask(providerTaskId: string) {
+  if (!draftTaskIdPattern.test(providerTaskId)) return void showNodeError("样片任务 ID 格式无效", "使用样片失败");
+  if (generating.value || deleting.value) return void showNodeError("节点正在生成或删除，请稍后使用样片", "使用样片失败");
+  data.value.other = { ...data.value.other, draft: false, draftTaskId: providerTaskId };
+  data.value.resolution = "1080p";
+  infoVisible.value = false;
+  rememberSettings();
+  void nextTick(() => settingsPanel.value?.open());
 }
 
 const previewUrl = files.useFileUrl(
