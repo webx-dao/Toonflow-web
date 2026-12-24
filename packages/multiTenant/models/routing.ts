@@ -58,8 +58,6 @@ export function createModelRouting(dataDirectory: string) {
       const values = modelRoutesSchema.parse(routes);
       const revision = modelRoutingRevisionSchema.parse(expectedRevision);
       const { db, state } = await editableState(revision);
-      const retained = new Set(values.map(route => route.id));
-      if (state.configuration.routes.some(route => !retained.has(route.id))) fail("不能移除已有模型路由，请改为停用", 400);
       const stored = values.map(route => {
         const original = state.configuration.routes.find(item => item.id === route.id);
         // 未安装账务期间的类型变更，不能把旧类型的报价迁到新类型。
@@ -89,12 +87,13 @@ export function createModelRouting(dataDirectory: string) {
       }
       return state.configuration.providerCipher ? secret.open(state.configuration.providerCipher, "providers") : null;
     },
-    async saveProviders(payload: { providers: ModelProvider[] }, expectedRevision: number): Promise<ModelRoutingSnapshot> {
+    async saveProviders(payload: { providers: ModelProvider[]; routes?: ModelRoute[] }, expectedRevision: number): Promise<ModelRoutingSnapshot> {
       const providers = modelProvidersSchema.parse(payload.providers);
+      const routes = payload.routes === undefined ? undefined : modelRoutesSchema.parse(payload.routes);
       const revision = modelRoutingRevisionSchema.parse(expectedRevision);
       const { db, state } = await editableState(revision);
       const providerCipher = await secret.seal(JSON.parse(JSON.stringify({ providers })), "providers");
-      return write(db, { ...state.configuration, providerCipher }, revision);
+      return write(db, { ...state.configuration, providerCipher, ...(routes === undefined ? {} : { routes }) }, revision);
     },
     // 熔断状态存在数据库里，多实例共用；还没有数据源时视为没有熔断记录。
     async listCircuits(routeId?: string) {

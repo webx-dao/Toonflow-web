@@ -72,6 +72,9 @@
             <span v-else-if="row.route.targets.length > 1" class="targetWeight">{{ t`权重 ${target.weight}` }}</span>
           </li>
         </ul>
+        <div v-if="!batchMode && row.configured" class="cardActions" @click.stop>
+          <el-button text size="small" type="danger" :icon="IconTrash" :disabled="busy" :loading="removingRouteId === row.route.id" @click="removeRoute(row.route)">{{ translate("删除") }}</el-button>
+        </div>
       </article>
     </div>
     <p v-else-if="rows.length" class="emptyText" role="status">{{ translate("没有符合筛选条件的模型") }}</p>
@@ -144,7 +147,7 @@
           <routeGraph :publicId="form.publicId.trim()" :label="form.label.trim()" :targets="graphTargets" />
         </aside>
       </div>
-      <template #footer><div class="dialogActions"><el-button :disabled="formSaving || confirmingReload" @click="reload">{{ translate("重新加载") }}</el-button><div><el-button :disabled="formSaving || confirmingReload" @click="formVisible = false">{{ translate("取消") }}</el-button><el-button type="primary" nativeType="submit" form="modelRouteForm" :loading="formSaving" :disabled="formSaving || confirmingReload">{{ translate("保存") }}</el-button></div></div></template>
+      <template #footer><div class="dialogActions"><div class="dialogLeading"><el-button :disabled="formSaving || confirmingReload || !!removingRouteId" @click="reload">{{ translate("重新加载") }}</el-button></div><div><el-button :disabled="formSaving || confirmingReload || !!removingRouteId" @click="formVisible = false">{{ translate("取消") }}</el-button><el-button type="primary" nativeType="submit" form="modelRouteForm" :loading="formSaving" :disabled="formSaving || confirmingReload || !!removingRouteId">{{ translate("保存") }}</el-button></div></div></template>
     </el-dialog>
   </article>
 </template>
@@ -154,7 +157,7 @@ import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t, translate } from "@toonflow/i18n/vue";
 import { defaultModelCircuit, getPublicModelId, getTargetKey, modelRouteSchema, modelRoutesSchema, type AdminModelRouting, type ModelCircuit, type ModelRoute, type ModelRouteTarget, type RouteAvailability } from "../config";
 import { modelIcon } from "@toonflow/model-icons";
-import { IconPlus, IconRefresh, IconSearch } from "@tabler/icons-vue";
+import { IconPlus, IconRefresh, IconSearch, IconTrash } from "@tabler/icons-vue";
 import { ElAlert, ElButton, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElMessageBox, ElOption, ElSegmented, ElSelect, ElSwitch, ElTag, vLoading } from "element-plus";
 import routeGraph, { type GraphTarget } from "./routeGraph.vue";
 import type { AdminRequest } from "@toonflow/multi-tenant-scaffold/admin/types";
@@ -203,6 +206,7 @@ const revision = ref(0);
 const loaded = ref(false);
 const loading = ref(true);
 const stateTargetId = ref("");
+const removingRouteId = ref("");
 const formVisible = ref(false);
 const formSaving = ref(false);
 const confirmingReload = ref(false);
@@ -218,7 +222,7 @@ const availableError = ref("");
 const formError = ref("");
 const controller = new AbortController();
 let closeReloadPrompt: (() => void) | undefined;
-const busy = computed(() => loading.value || formSaving.value || !!stateTargetId.value || confirmingReload.value || props.saving);
+const busy = computed(() => loading.value || formSaving.value || !!stateTargetId.value || !!removingRouteId.value || confirmingReload.value || props.saving);
 // 模型分类、状态和关键字筛选，与单机“模型列表”的分类切换一致。
 const selectedType = ref<ModelRoute["type"] | "all">("all");
 const selectedState = ref<RouteState>("all");
@@ -471,6 +475,36 @@ async function changeState(route: ModelRoute) {
   finally { stateTargetId.value = ""; }
 }
 
+async function removeRoute(route?: ModelRoute) {
+  if (busy.value || !loaded.value || !route) return;
+  const target = routes.value.find(item => item.id === route.id);
+  if (!target) {
+    requestError.value = translate("模型路由已变更，请重新加载");
+    return;
+  }
+  removingRouteId.value = target.id;
+  requestError.value = "";
+  formError.value = "";
+  try {
+    const publicId = getPublicModelId(target);
+    const name = target.label && target.label !== publicId ? `${publicId}（${target.label}）` : publicId;
+    try {
+      await ElMessageBox.confirm(
+        target.enabled
+          ? t`确定删除模型路由「${name}」吗？删除后不可恢复，成员将无法再使用该模型发起新任务。`
+          : t`确定删除模型路由「${name}」吗？删除后不可恢复。`,
+        translate("删除模型路由"),
+        { type: "warning", confirmButtonText: translate("删除"), cancelButtonText: translate("取消"), confirmButtonClass: "el-button--danger", closeOnClickModal: false },
+      );
+    } catch { return; }
+    if (controller.signal.aborted) return;
+    await saveRoutes(routes.value.filter(item => item.id !== target.id));
+    if (controller.signal.aborted) return;
+    ElMessage.success(translate("模型路由已删除"));
+  } catch (cause) { showError(cause, translate("删除模型路由失败")); }
+  finally { removingRouteId.value = ""; }
+}
+
 onMounted(load);
 onBeforeUnmount(() => { controller.abort(); closeReloadPrompt?.(); });
 </script>
@@ -574,6 +608,7 @@ onBeforeUnmount(() => { controller.abort(); closeReloadPrompt?.(); });
           &.openTarget .targetModel { color: var(--el-color-danger); }
         }
       }
+      .cardActions { display: flex; justify-content: flex-end; margin-top: -10px; }
     }
   }
   .noModels {
@@ -674,4 +709,5 @@ onBeforeUnmount(() => { controller.abort(); closeReloadPrompt?.(); });
   }
 }
 .dialogActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.dialogLeading { display: flex; flex-wrap: wrap; }
 </style>

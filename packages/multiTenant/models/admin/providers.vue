@@ -55,6 +55,7 @@
               <el-text size="small" type="info">{{ t`${item.models.length} 个模型` }}</el-text>
             </div>
             <el-space class="itemActions" wrap>
+              <el-button text type="danger" :icon="IconTrash" :disabled="busy" @click="removeProvider(item)">{{ translate("删除") }}</el-button>
               <el-button text :icon="IconPencil" :disabled="busy" @click="openProvider(item)">{{ translate("编辑") }}</el-button>
             </el-space>
           </div>
@@ -98,12 +99,12 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from "vue";
 import { t, translate } from "@toonflow/i18n/vue";
-import { IconPencil, IconPlus, IconRefresh, IconSearch } from "@tabler/icons-vue";
+import { IconPencil, IconPlus, IconRefresh, IconSearch, IconTrash } from "@tabler/icons-vue";
 import toonflowLogo from "@toonflow/assets/logo.svg";
 import { ElAlert, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElSpace, ElTabPane, ElTabs, ElTag, ElText, vLoading } from "element-plus";
 import providerEditor from "./providerEditor.vue";
 import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderPreset } from "./providerTypes";
-import type { ManagedModelProvider, ProviderConfigurationSnapshot } from "../config";
+import type { ManagedModelProvider, ModelRoutingSnapshot, ProviderConfigurationSnapshot } from "../config";
 import type { AdminRequest } from "@toonflow/multi-tenant-scaffold/admin/types";
 import routeLink from "@toonflow/multi-tenant-scaffold/admin/routeLink";
 import "element-plus/es/components/alert/style/css";
@@ -129,6 +130,7 @@ const revision = ref(0);
 const loaded = ref(false);
 const loading = ref(false);
 const saving = ref(false);
+const deleting = ref(false);
 const cloudSaving = ref(false);
 const cloudConfigured = ref(false);
 const cloudVisible = ref(false);
@@ -150,7 +152,7 @@ const editorKind = ref<ProviderKind>("text");
 const editingProvider = shallowRef<ProviderDescription>();
 const editorError = ref("");
 const confirmingReload = ref(false);
-const busy = computed(() => loading.value || saving.value || cloudSaving.value || confirmingReload.value || props.saving);
+const busy = computed(() => loading.value || saving.value || deleting.value || cloudSaving.value || confirmingReload.value || props.saving);
 const search = ref("");
 const tabProviders = computed(() => providers.value.filter(provider => provider.kind === activeTab.value));
 const keyword = computed(() => search.value.trim().toLocaleLowerCase());
@@ -293,6 +295,48 @@ async function saveProvider(provider: ProviderConfiguration) {
     ElMessage.success(translate("供应商配置已保存"));
   } catch (cause) { if (!controller.signal.aborted) editorError.value = errorMessage(cause, translate("保存供应商失败")); }
   finally { saving.value = false; }
+}
+
+async function removeProvider(provider: ManagedModelProvider) {
+  if (busy.value || !loaded.value) return;
+  const key = providerKey(provider);
+  if (!providers.value.some(item => providerKey(item) === key)) {
+    requestError.value = translate("供应商配置已变更，请重新加载");
+    return;
+  }
+  deleting.value = true;
+  const signal = controller.signal;
+  try {
+    let relatedCount = 0;
+    try {
+      const routing = await props.request<ModelRoutingSnapshot>({ method: "GET", url: "/api/multiTenant/models/get", signal });
+      relatedCount = routing.routes.filter(route => (route.type === "text" ? "text" : "media") === provider.kind
+        && route.targets.some(target => target.target === "backend" && target.providerId === provider.id)).length;
+    } catch { /* 路由读取失败不阻止删除，服务端仍会校验启用的路由 */ }
+    const hint = relatedCount
+      ? t`确定删除「${provider.label}」及其 API 配置吗？同时会删除 ${relatedCount} 条引用该供应商的模型路由，删除后不可恢复。`
+      : t`确定删除「${provider.label}」及其 API 配置吗？删除后不可恢复。`;
+    try {
+      await ElMessageBox.confirm(hint, translate("删除供应商"), {
+        type: "warning", confirmButtonText: translate("删除"), cancelButtonText: translate("取消"),
+        confirmButtonClass: "el-button--danger", closeOnClickModal: false,
+      });
+    } catch { return; }
+    if (signal.aborted) return;
+    const configurations: ProviderConfiguration[] = providers.value
+      .filter(item => providerKey(item) !== key)
+      .map(item => ({ kind: item.kind, id: item.id, label: item.label, ...(item.source ? { source: item.source } : {}), config: item.config }));
+    const result = await props.request<ProviderConfigurationSnapshot>({
+      method: "PUT", url: "/api/multiTenant/models/providers/save",
+      data: { providers: configurations, expectedRevision: revision.value }, signal,
+    });
+    if (signal.aborted) return;
+    applySnapshot(result);
+    search.value = "";
+    ElMessage.success(translate("供应商配置已删除"));
+  } catch (cause) {
+    if (!signal.aborted) ElMessage.error(errorMessage(cause, translate("删除供应商失败")));
+  } finally { deleting.value = false; }
 }
 
 async function syncCloud(login = false) {

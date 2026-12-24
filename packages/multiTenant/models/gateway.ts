@@ -457,8 +457,6 @@ export function createModelGateway<Upstreams extends ModelMap, Catalogs extends 
       if (providers.length !== submitted.size || providers.some(provider => !submitted.delete(JSON.stringify([provider.kind, provider.id])))) {
         fail("供应商配置无效，请检查后重试");
       }
-      const retained = new Set(providers.map(provider => JSON.stringify([provider.kind, provider.id])));
-      if (previous.some(provider => !retained.has(JSON.stringify([provider.kind, provider.id])))) fail("不能移除已有供应商，请保留供应商 ID");
       // 新加或改了代码的供应商再按“解析供应商”的规则检查一遍（例如不能导入模块）；没改代码的旧供应商不因此挡住保存。
       for (const provider of providers) {
         if (!provider.source || previous.some(item => item.kind === provider.kind && item.id === provider.id && item.source === provider.source)) continue;
@@ -469,11 +467,24 @@ export function createModelGateway<Upstreams extends ModelMap, Catalogs extends 
       const hasBinding = (available: ManagedModelProvider[], route: ModelRoute, target: ModelRouteTarget) => available.some(provider =>
         provider.id === target.providerId && provider.kind === (route.type === "text" ? "text" : "media")
           && provider.models.some(model => model.id === target.upstreamModelId && model.type === route.type));
-      if (current.routes.some(route => route.enabled && route.targets.some(target => target.target === "backend"
+      // 删除供应商时同步清理引用它的路由目标；目标全部被清理的路由一并删除。
+      const retained = new Set(providers.map(provider => JSON.stringify([provider.kind, provider.id])));
+      const removed = new Set(previous.filter(provider => !retained.has(JSON.stringify([provider.kind, provider.id])))
+        .map(provider => JSON.stringify([provider.kind, provider.id])));
+      let routes = current.routes;
+      if (removed.size) {
+        routes = current.routes.flatMap(route => {
+          const kind = route.type === "text" ? "text" : "media";
+          const targets = route.targets.filter(target => !(target.target === "backend" && removed.has(JSON.stringify([kind, target.providerId]))));
+          if (!targets.length) return [];
+          return targets.length === route.targets.length ? [route] : [{ ...route, targets }];
+        });
+      }
+      if (routes.some(route => route.enabled && route.targets.some(target => target.target === "backend"
         && hasBinding(previousModels, route, target) && !hasBinding(described, route, target)))) {
         fail("启用的模型路由必须绑定可用的上游模型");
       }
-      const saved = await routeAccess(() => routing.saveProviders({ providers }, revision));
+      const saved = await routeAccess(() => routing.saveProviders({ providers, ...(removed.size ? { routes } : {}) }, revision));
       return { providers: described, revision: saved.revision, cloudConfigured: saved.cloudConfigured };
     },
     inspectProvider(kind: ModelProvider["kind"], source: string, config: ModelProvider["config"], models?: unknown): Promise<ManagedModelProvider> {
