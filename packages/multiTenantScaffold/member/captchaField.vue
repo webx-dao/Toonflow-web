@@ -56,17 +56,24 @@ defineExpose({ ready, read, refresh });
 .captchaField {
   .captchaRow {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 120px;
+    grid-template-columns: minmax(0, 1fr) 116px;
     gap: 10px;
     width: 100%;
 
     .captchaButton {
-      height: 40px;
+      height: 48px;
       padding: 0;
       overflow: hidden;
-      img { display: block; width: 120px; height: 40px; background: white; }
+      border: 0;
+      border-radius: 8px;
+      background: #e4edf6;
+      img { display: block; width: 100%; height: 48px; object-fit: contain; background: #e4edf6; }
     }
   }
   :deep(.el-form-item__error) { position: static; padding-top: 6px; line-height: 1.5; }
+}
+
+@media (max-width: 420px) {
+  .captchaField .captchaRow { grid-template-columns: minmax(0, 1fr) 100px; }
 }
 </style>

@@ -143,36 +143,59 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .userWeb {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 100svh;
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-family: var(--el-font-family), "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 16px;
+  overflow: auto;
+  background: #eef5f3;
+  color: #22343e;
+  color-scheme: light;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --el-color-primary: #2cafa7;
+  --el-bg-color: #f1f7f5;
+  --el-bg-color-overlay: #f8fbfa;
+  --el-fill-color-blank: #f8fbfa;
+  --el-text-color-primary: #22343e;
+  --el-text-color-regular: #354b56;
+  --el-text-color-secondary: #536975;
+  --el-border-color: #c4d9da;
+  --el-border-color-hover: #2cafa7;
+  --el-disabled-bg-color: #f8fbfa;
+  --el-disabled-text-color: #788b93;
 
   .authContent {
-    margin: auto;
-    width: min(360px, calc(100% - 48px));
+    box-sizing: border-box;
+    width: min(100%, 490px);
     min-width: 0;
-    padding: 32px 0;
+    padding: clamp(24px, 5vw, 38px);
+    border: 1px solid #cce1e1;
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse at 90% 85%, #bce3ec35, transparent 65%),
+      radial-gradient(ellipse at 0% 0%, #d3ebe5, transparent 72%),
+      #f1f7f5;
+    box-shadow: 0 24px 75px #173c4a38;
     overflow-wrap: anywhere;
 
     .authHeader {
-      margin-bottom: 16px;
+      margin-bottom: 22px;
 
       .brand {
         img {
           display: block;
-          width: 145px;
+          width: 180px;
           height: auto;
+          margin: 0 auto 22px;
           object-fit: contain;
         }
       }
 
       h1 {
-        margin: 30px 0 8px;
-        font-size: 27px;
+        margin: 0;
+        color: #22343e;
+        font-size: 32px;
         font-weight: 700;
-        line-height: 1.3;
+        line-height: 1.2;
       }
     }
 
@@ -185,47 +208,78 @@ onBeforeUnmount(() => {
     .authForm {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 16px;
+      gap: 17px;
 
       :deep(.el-form-item) {
         min-width: 0;
         margin: 0;
-        .el-form-item__label { height: auto; margin-bottom: 7px; font-size: 14px; line-height: 20px; }
-        .el-input__wrapper { min-height: 42px; border-radius: 8px; background: var(--el-fill-color-blank); }
+        .el-form-item__label {
+          height: auto;
+          margin-bottom: 8px;
+          color: #354b56;
+          font-size: 16px;
+          font-weight: 650;
+          line-height: 1.4;
+        }
+        .el-input__wrapper {
+          min-height: 48px;
+          padding: 0 13px;
+          border-radius: 10px;
+          background: #f8fbfa;
+          box-shadow: 0 0 0 1px #c4d9da inset;
+        }
+        .el-input__wrapper.is-focus {
+          box-shadow: 0 0 0 1px #2cafa7 inset, 0 0 0 2px #2cafa72b;
+        }
         .el-input__inner {
+          color: #22343e;
           font-family: inherit;
+          font-size: 15px;
+          &::placeholder { color: #788b93; }
           &:-webkit-autofill {
-            box-shadow: 0 0 0 100px var(--el-fill-color-blank) inset;
-            -webkit-text-fill-color: var(--el-text-color-primary);
-            caret-color: var(--el-text-color-primary);
+            box-shadow: 0 0 0 100px #f8fbfa inset;
+            -webkit-text-fill-color: #22343e;
+            caret-color: #22343e;
           }
         }
-        .el-form-item__error { position: static; padding-top: 6px; line-height: 1.5; }
+        .el-form-item__error { position: static; padding-top: 6px; color: #b43c36; line-height: 1.5; }
       }
 
       .submitButton {
         width: 100%;
-        height: 44px;
-        margin: 4px 0 0;
-        border-radius: 8px;
-        font-size: 15px;
-        font-weight: 600;
+        min-height: 50px;
+        margin: 3px 0 0;
+        border: 0;
+        border-radius: 11px;
+        background: linear-gradient(110deg, #08a4dd, #2cafa7, #41b586);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 700;
+
+        &:hover, &:focus { background: linear-gradient(110deg, #08a4dd, #2cafa7, #41b586); filter: brightness(1.05); }
+        &.is-disabled, &.is-disabled:hover { opacity: 0.7; filter: none; }
       }
 
       .switchMode {
         display: block;
-        margin: 4px auto 0;
-        padding: 0;
+        margin: 3px auto 0;
+        padding: 4px;
         border: 0;
         background: transparent;
-        color: var(--el-color-primary);
-        font-size: 14px;
+        color: #087f83;
+        font-size: 15px;
         font-family: inherit;
         cursor: pointer;
 
+        &:hover { text-decoration: underline; }
         &:disabled { opacity: 0.6; cursor: wait; }
+        &:focus-visible { outline: 2px solid #168d88; outline-offset: 3px; }
       }
     }
   }
+}
+
+@media (max-width: 420px) {
+  .userWeb .authContent { padding: 24px 20px; }
 }
 </style>

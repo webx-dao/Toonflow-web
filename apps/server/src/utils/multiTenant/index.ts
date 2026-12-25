@@ -41,7 +41,11 @@ export async function userSession(req: Request) {
   if (!isEnabled()) return { user: null, enabled: false, cloudStorage };
   assertUserRequest(req);
   const user = await modules.identity.authenticate(req);
-  return { ...await moduleSession(user), user, enabled: true, cloudStorage };
+  const adminPath = req.app.locals.multiTenant?.adminPath;
+  return {
+    ...await moduleSession(user), user, enabled: true, cloudStorage,
+    ...typeof adminPath === "string" && /^\/[a-f0-9]{32}$/.test(adminPath) ? { adminPath } : {},
+  };
 }
 
 export async function state(req: Request) {

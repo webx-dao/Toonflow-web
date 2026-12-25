@@ -31,7 +31,7 @@ export type MemberUi = {
 export type UserIdentity = { id: string; userName: string; role: "admin" | "user" };
 // 会话接口里由基座给出的内容：当前账号、是否多租户模式、文件存储是否在云端、是否允许自助注册（单机模式下没有）。
 // 各模块另外给出的内容由模块自己定义类型，宿主拼在一起。
-export type UserSession = { user: UserIdentity | null; enabled: boolean; cloudStorage: boolean; registrationEnabled?: boolean };
+export type UserSession = { user: UserIdentity | null; enabled: boolean; cloudStorage: boolean; registrationEnabled?: boolean; adminPath?: string };
 /** 成员账号页上的区块拿到的参数：busy 为真时账号页正在退出登录；visible 是账号页所在的弹窗是否打开（弹窗关闭时区块不卸载，重新打开时由区块自己刷新）。 */
 export type AccountSectionProps = { request: UserRequest; userName: string; role?: "admin" | "user"; busy: boolean; visible: boolean };
 /** 模块在成员端的登记（各模块包里 member/index.ts 的默认导出），宿主把要用的模块列成清单交给账号页。 */

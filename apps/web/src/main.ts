@@ -5,7 +5,7 @@ if (document.documentElement.dataset.boot === "portal") {
     import("@/pages/portal/root.vue"),
     import("@/lib/platform"),
     import("@/pages/portal/layout.vue"),
-    import("@/pages/portal/index.vue"),
+    import("@/pages/portal/portalHome.vue"),
   ]);
   const app = createApp(portalRoot);
   app.use(router);

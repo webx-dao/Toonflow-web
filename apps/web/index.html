@@ -26,15 +26,19 @@
         const isStudio = () => adminEntry || /^#\/(home|workspace|canvas|hello|multiTenant|signIn)([/?#]|$)/.test(location.hash);
         const studio = isStudio();
         document.documentElement.dataset.boot = studio ? "studio" : "portal";
-        // 官网和创作端各自挂载路由。跨入口前进、后退时，先切换应用，避免当前路由加载空页面。
-        window.addEventListener("popstate", (event) => {
-          if (isStudio() === studio) return;
-          event.stopImmediatePropagation();
+        // 官网和创作端各自挂载路由。跨入口切换 hash、前进或后退时，先切换应用，避免当前路由加载空页面。
+        function switchAppIfNeeded() {
+          if (isStudio() === studio) return false;
           location.reload();
+          return true;
+        }
+        window.addEventListener("popstate", (event) => {
+          if (!switchAppIfNeeded()) return;
+          event.stopImmediatePropagation();
         });
+        window.addEventListener("hashchange", switchAppIfNeeded);
         if (studio) return;
-        var files = ["styles.css", "pages.css", "open-design-skin.css"];
-        if (location.hash.startsWith("#/portal/engine")) files.push("emotion-engine.css");
+        var files = ["styles.css", "pages.css", "open-design-skin.css", "portalBundle.css"];
         for (var i = 0; i < files.length; i++) {
           document.write('<link id="portal-css-' + files[i] + '" rel="stylesheet" href="./portal/' + files[i] + '">');
         }

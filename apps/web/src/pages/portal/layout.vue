@@ -1,116 +1,226 @@
 <template>
-  <div class="portal-root" :class="bodyClass">
-    <portalHeader v-if="showChrome" :active="activeNav" loginMode="route" />
-    <router-view />
-    <portalFooter v-if="showChrome" unified />
-    <div class="page-toast" :class="{ show: toastOn }">{{ toastText }}</div>
+  <div ref="rootRef" :class="['portal-root', routeMeta.bodyClass]">
+    <portalHeader
+      v-if="!isHome && !lab.workspaceOpen"
+      :active="routeMeta.activeNav"
+      :showAnnouncements="['portal-engine', 'portal-explore', 'portal-pricing'].includes(route.name)"
+      :onNavigate="handleNavigate"
+      :onLogin="() => lab.onAction('login')"
+    />
+
+    <workspaceView v-if="lab.workspaceOpen" :lab="lab" :showToast="showToast" />
+
+    <template v-else>
+      <portalHome
+        v-if="route.name === 'portal' || route.name === 'portal-campus'"
+        :onNavigate="handleNavigate"
+        :onAction="lab.onAction"
+      />
+      <enginePage
+        v-else-if="route.name === 'portal-engine'"
+        :onNavigate="handleNavigate"
+        :showToast="showToast"
+      />
+      <explorePage
+        v-else-if="route.name === 'portal-explore'"
+        :onNavigate="handleNavigate"
+        :onAction="lab.onAction"
+        :showToast="showToast"
+      />
+      <privateDeploymentPage
+        v-else-if="route.name === 'portal-pricing' && ['private', 'api'].includes(route.query.category)"
+        :onNavigate="handleNavigate"
+      />
+      <pricingPage
+        v-else-if="route.name === 'portal-pricing'"
+        :onNavigate="handleNavigate"
+        :onAction="lab.onAction"
+      />
+      <worksPage
+        v-else-if="route.name === 'portal-works'"
+        :showToast="showToast"
+      />
+      <workPlayerPage
+        v-else-if="route.name === 'portal-work'"
+        :workId="route.params.id || 'stone-bay'"
+        :onNavigate="handleNavigate"
+        :showToast="showToast"
+      />
+      <aboutPage
+        v-else-if="route.name === 'portal-about'"
+        :onNavigate="handleNavigate"
+        :onAction="lab.onAction"
+      />
+      <contactPage
+        v-else-if="route.name === 'portal-contact'"
+        :enterprise="['enterprise', 'api', 'private-deployment', 'enterprise-membership'].includes(route.query.intent)"
+        :pricingCategory="route.query.intent === 'private-deployment' ? 'private' : route.query.intent === 'api' ? 'api' : route.query.intent === 'enterprise-membership' ? 'enterprise' : undefined"
+        :showToast="showToast"
+      />
+
+      <portalFooter v-if="!isHome" unified :onNavigate="handleNavigate" />
+    </template>
+
+    <labModals :lab="lab" />
+    <signIn
+      v-if="lab.modals.auth"
+      overlay
+      :startRegister="lab.authMode === 'register'"
+      @close="lab.closeModal('auth')"
+    />
+
+    <div :class="['toast', { show: toastOpen }]">{{ toastMsg }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted, nextTick, provide } from "vue";
-import { useRoute } from "vue-router";
-
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
+import type { PortalRouteName } from "./portalTypes";
+import { useHashRoute } from "./hooks/useHashRoute";
+import { useLabState } from "./hooks/useLabState";
 import portalHeader from "./components/portalHeader.vue";
 import portalFooter from "./components/portalFooter.vue";
-import { portalToastKey } from "./toast";
 
-const route = useRoute();
-const toastText = ref("");
-const toastOn = ref(false);
-let toastTimer = 0;
+const labModals = defineAsyncComponent(() => import("./components/labModals.vue"));
+const signIn = defineAsyncComponent(() => import("@/pages/signIn/index.vue"));
+const workspaceView = defineAsyncComponent(() => import("./components/workspaceView.vue"));
+const portalHome = defineAsyncComponent(() => import("./portalHome.vue"));
+const enginePage = defineAsyncComponent(() => import("./enginePage.vue"));
+const explorePage = defineAsyncComponent(() => import("./explorePage.vue"));
+const pricingPage = defineAsyncComponent(() => import("./pricingPage.vue"));
+const privateDeploymentPage = defineAsyncComponent(() => import("./privateDeploymentPage.vue"));
+const worksPage = defineAsyncComponent(() => import("./worksPage.vue"));
+const workPlayerPage = defineAsyncComponent(() => import("./workPlayerPage.vue"));
+const aboutPage = defineAsyncComponent(() => import("./aboutPage.vue"));
+const contactPage = defineAsyncComponent(() => import("./contactPage.vue"));
 
-const bodyClass = computed(() => String(route.meta.bodyClass || "inner-page"));
-const showChrome = computed(() => route.meta.chrome !== false);
-const activeNav = computed(() => String(route.meta.active || "home"));
+const { route, navigate } = useHashRoute();
+const toastMsg = ref("");
+const toastOpen = ref(false);
+let toastTimer: number | null = null;
 
-function showPageToast(message: string) {
-  toastText.value = message;
-  toastOn.value = true;
-  window.clearTimeout(toastTimer);
+const showToast = (msg: string) => {
+  toastMsg.value = msg;
+  toastOpen.value = true;
+  if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
-    toastOn.value = false;
-  }, 2200);
-}
+    toastOpen.value = false;
+  }, 2400);
+};
 
-provide(portalToastKey, showPageToast);
+const rootRef = ref<HTMLElement | null>(null);
+let motionObserver: IntersectionObserver | null = null;
+let rootObserver: MutationObserver | null = null;
 
-function ensureStyles() {
-  const base = import.meta.env.BASE_URL || "./";
-  ["styles.css", "pages.css", "open-design-skin.css"].forEach((file) => {
-    const id = `portal-css-${file}`;
-    if (document.getElementById(id)) return;
-    const link = document.createElement("link");
-    link.id = id;
-    link.rel = "stylesheet";
-    link.href = `${base}portal/${file}`;
-    document.head.appendChild(link);
+const setMotionActive = (el: Element, active: boolean) => {
+  el.classList.toggle("motion-paused", !active);
+  el.querySelectorAll("svg").forEach((svg) => {
+    try {
+      if (active) svg.unpauseAnimations();
+      else svg.pauseAnimations();
+    } catch {
+      /* SVG 动画接口不可用时只靠 CSS 暂停 */
+    }
   });
-  if (document.getElementById("portal-fonts")) return;
-  const gstatic = document.createElement("link");
-  gstatic.id = "portal-font-preconnect";
-  gstatic.rel = "preconnect";
-  gstatic.href = "https://fonts.gstatic.com";
-  gstatic.crossOrigin = "anonymous";
-  const font = document.createElement("link");
-  font.id = "portal-fonts";
-  font.rel = "stylesheet";
-  font.media = "print";
-  font.href =
-    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap";
-  font.onload = () => {
-    font.media = "all";
-  };
-  document.head.append(gstatic, font);
-}
+};
 
-function scrollPage() {
-  const section = route.query.section;
-  if (typeof section === "string" && section) {
-    document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    return;
-  }
-  window.scrollTo(0, 0);
-}
+const bindOffscreenMotion = () => {
+  motionObserver?.disconnect();
+  const root = rootRef.value;
+  if (!root) return;
+  motionObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) setMotionActive(entry.target, entry.isIntersecting);
+    },
+    { rootMargin: "120px 0px" },
+  );
+  root.querySelectorAll("section, .home-s3-workflow").forEach((el) => motionObserver?.observe(el));
+};
 
-ensureStyles();
-document.documentElement.style.scrollBehavior = "auto";
+onMounted(() => {
+  bindOffscreenMotion();
+  if (!rootRef.value) return;
+  rootObserver = new MutationObserver(() => {
+    void nextTick(bindOffscreenMotion);
+  });
+  rootObserver.observe(rootRef.value, { childList: true });
+});
+
+onBeforeUnmount(() => {
+  if (toastTimer) window.clearTimeout(toastTimer);
+  motionObserver?.disconnect();
+  rootObserver?.disconnect();
+});
+
+const lab = useLabState(showToast);
 
 watch(
-  () => route.fullPath,
-  async () => {
-    if (typeof route.meta.title === "string") document.title = route.meta.title;
-    await nextTick();
-    requestAnimationFrame(scrollPage);
+  () => [route.value.query.auth, route.value.query.plan],
+  ([auth, plan]) => {
+    if (auth === "register") {
+      lab.onAction("register");
+    } else if (auth === "login") {
+      lab.onAction("login");
+    } else if (plan) {
+      lab.onAction("buy", plan);
+    }
   },
   { immediate: true },
 );
 
-onUnmounted(() => {
-  window.clearTimeout(toastTimer);
-  document.body.classList.remove("nav-menu-open");
-  document.documentElement.style.scrollBehavior = "";
-  document.querySelectorAll("[id^='portal-css-']").forEach((node) => node.remove());
-  document.getElementById("portal-fonts")?.remove();
-  document.getElementById("portal-font-preconnect")?.remove();
+const handleNavigate = (
+  name: PortalRouteName,
+  params?: Record<string, string>,
+  query?: Record<string, string>,
+) => {
+  lab.setWorkspaceOpen(false);
+  navigate(name, params, query);
+};
+
+const routeMeta = computed(() => {
+  switch (route.value.name) {
+    case "portal":
+      return { bodyClass: "reference-home", activeNav: "home" as const };
+    case "portal-engine":
+      return { bodyClass: "inner-page engine-shell engine-pager-shell", activeNav: "engine" as const };
+    case "portal-campus":
+      return { bodyClass: "reference-home", activeNav: "home" as const };
+    case "portal-explore":
+      return { bodyClass: "inner-page ip-support-page ip-lite-page", activeNav: "explore" as const };
+    case "portal-pricing":
+      return { bodyClass: "inner-page", activeNav: "pricing" as const };
+    case "portal-works":
+      return { bodyClass: "inner-page", activeNav: "explore" as const };
+    case "portal-work":
+      return { bodyClass: "inner-page work-player-shell", activeNav: "explore" as const };
+    case "portal-about":
+      return { bodyClass: "inner-page", activeNav: "home" as const };
+    case "portal-contact":
+      return {
+        bodyClass: "inner-page",
+        activeNav: ["api", "private-deployment", "enterprise-membership"].includes(route.value.query.intent) ? "pricing" as const : "home" as const,
+      };
+    default:
+      return { bodyClass: "inner-page", activeNav: "home" as const };
+  }
+});
+
+const isHome = computed(() => route.value.name === "portal" || route.value.name === "portal-campus");
+
+watchEffect(() => {
+  const titles: Record<string, string> = {
+    portal: "元镜 AI 创作实验室",
+    "portal-engine": "创作引擎｜META-MIRROR 创作影擎",
+    "portal-campus": "元镜 AI 创作实验室",
+    "portal-explore": "创星工场｜元镜 AI 创作实验室",
+    "portal-pricing": "定价与购买｜元镜 AI 创作实验室",
+    "portal-works": "学生作品展示｜元镜 AI 创作实验室",
+    "portal-work": "作品播放｜元镜 AI 创作实验室",
+    "portal-about": "实验室简介｜元镜 AI 创作实验室",
+    "portal-contact": "共建合作｜元镜 AI 创作实验室",
+  };
+  document.title = route.value.name === "portal-pricing" && ["private", "api"].includes(route.value.query.category)
+    ? "私有化部署｜元镜 AI 创作实验室"
+    : titles[route.value.name] || "元镜视界";
 });
 </script>
-
-<style>
-.portal-root {
-  min-height: 100vh;
-}
-
-.portal-root .site-header,
-.portal-root .main-nav {
-  backdrop-filter: none;
-}
-
-.portal-root .engine-style-section,
-.portal-root .ip-campus-works,
-.portal-root .works-grid,
-.portal-root .ref-plan {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
-}
-</style>
