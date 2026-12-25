@@ -126,6 +126,40 @@ export function useLabState(showToast: (msg: string) => void) {
     window.location.hash = '#/home';
   };
 
+  const studioLoggedIn = async () => {
+    try {
+      const response = await fetch(`/api/multiTenant/session?v=${Date.now()}`, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      const body = response.ok ? await response.json() as { data?: { enabled?: boolean; user?: { id?: string } | null } } : undefined;
+      if (body?.data?.enabled) return !!body.data.user?.id;
+    } catch {
+      /* 会话读不到时再看单机账号 */
+    }
+    try {
+      const response = await fetch('/api/settings/get', {
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', 'x-toonflow-workspace': '1' },
+        cache: 'no-store',
+      });
+      if (!response.ok) return false;
+      const body = await response.json() as { data?: { toonflowAccount?: { token?: unknown } | null } };
+      return typeof body.data?.toonflowAccount?.token === 'string' && !!body.data.toonflowAccount.token.trim();
+    } catch {
+      return false;
+    }
+  };
+
+  const enterEngine = () => {
+    void studioLoggedIn().then((loggedInNow) => {
+      if (loggedInNow) {
+        openStudio();
+        return;
+      }
+      openAuthModal('login');
+    });
+  };
+
   const openWorkspace = () => {
     closeAllModals();
     openStudio();
@@ -178,6 +212,8 @@ export function useLabState(showToast: (msg: string) => void) {
   const onAction = (action: string, planKey?: string) => {
     if (action === 'login' || action === 'register') {
       openAuthModal(action);
+    } else if (action === 'enter-engine' || action === 'join-team') {
+      enterEngine();
     } else if (action === 'workspace' || action === 'demo' || action === 'online-lab') {
       openStudio();
     } else if (action === 'enter-lab') {

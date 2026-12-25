@@ -6,7 +6,7 @@
         <h1>创星工场<br /><em>青年创意孵化</em></h1>
         <p>依托 AI 创作能力，元镜视界携手高校与产业伙伴，汇聚青年创作者，以真实项目贯通人才培养、团队共创与成果转化。</p>
         <div class="star-actions">
-          <button type="button" class="star-button star-button--primary" @click="onAction('workspace')">
+          <button type="button" class="star-button star-button--primary" @click="onAction('join-team')">
             <svg class="star-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="8" cy="6" r="2.3" /><circle cx="16" cy="6" r="2.3" />
               <circle cx="12" cy="13" r="2.3" />

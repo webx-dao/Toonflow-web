@@ -19,6 +19,7 @@
       <enginePage
         v-else-if="route.name === 'portal-engine'"
         :onNavigate="handleNavigate"
+        :onAction="lab.onAction"
         :showToast="showToast"
       />
       <explorePage

@@ -88,7 +88,7 @@
             role="tab"
             :aria-selected="pageIdx === 0"
             :class="['engine-switch-btn', { 'is-active': pageIdx === 0 }]"
-            @click="switchPage(0)"
+            @click="onAction('enter-engine')"
           >
             创作引擎
           </button>
@@ -646,6 +646,7 @@ import type { PortalRouteName } from './portalTypes';
 
 const props = defineProps<{
   onNavigate: (name: PortalRouteName, params?: Record<string, string>, query?: Record<string, string>) => void;
+  onAction: (action: string) => void;
   showToast: (msg: string) => void;
 }>();
 
